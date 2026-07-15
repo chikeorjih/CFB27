@@ -1,0 +1,23 @@
+{
+  "name": "cfb27-franchise-export",
+  "version": "1.0.0",
+  "description": "Parses EA Sports College Football 27 dynasty/franchise save files into JSON for use in a webapp.",
+  "main": "src/exportFranchise.js",
+  "type": "module",
+  "scripts": {
+    "export": "node src/exportFranchise.js",
+    "list-tables": "node src/listTables.js"
+  },
+  "keywords": [
+    "cfb27",
+    "college-football-27",
+    "franchise",
+    "dynasty",
+    "madden-franchise"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "madden-franchise": "^4.3.1"
+  }
+}
