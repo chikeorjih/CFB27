@@ -1,13 +1,31 @@
 # CFB27 Franchise Export
 
-Parses EA Sports College Football 27 dynasty/franchise save files into JSON,
-using [`madden-franchise`](https://github.com/bep713/madden-franchise) — the
-community-standard JS parser for Madden/CFB franchise files. It supports PC
-Dynasty saves from College Football 27+.
+Parses EA Sports College Football 27 dynasty saves into three JSON documents
+for a webapp: a **Top 25** board, a weekly **Team Spotlight**, and a weekly
+**Player Spotlight** — all centered on whichever team is franchise-controlled
+in the save. Uses [`madden-franchise`](https://github.com/bep713/madden-franchise),
+the community-standard JS parser for Madden/CFB franchise files.
+
+## How it's scoped
+
+Parsing is restricted to only what these three screens display:
+
+- **Top 25** needs poll rank/points for every team (there's no way to know
+  who's ranked without reading everyone's rank field), but only ~28 narrow
+  fields per team, not the ~200 a team record actually has.
+- **Team Spotlight** covers the franchise team's most recently *published*
+  game (score, quarter-by-quarter flow, efficiency stats, 2-3 takeaways) plus
+  that one opponent's name/record.
+- **Player Spotlight** is the best-graded player from that same game, pulled
+  only from the franchise team's ~85-man roster - not the other ~16,000
+  players league-wide. Per-game stats are only resolved for that roster.
+
+Every table read passes an explicit field list to `readRecords()` so only the
+columns actually used get decoded, and roster/player-stat resolution never
+touches teams other than the franchise team and (for name/record display
+only) that week's opponent.
 
 ## Setup
-
-Already installed. If you need to reinstall:
 
 ```
 npm install
@@ -16,45 +34,54 @@ npm install
 ## 1. Find your save file
 
 CFB27 PC dynasty saves live wherever EA App stores them locally, typically
-under your Documents folder (similar to Madden's
-`Documents\Madden NFL 25\settings\...`). Locate the actual `.frc`/dynasty
-save file on your machine before running anything below.
+under your Documents folder (e.g. `Documents\EA SPORTS College Football 27\saves\`).
 
-## 2. See what's actually in your save
+## 2. Snapshot
 
-Table/schema names can differ from Madden's, so inspect the real file first
-instead of guessing:
+```
+npm run snapshot -- "C:\path\to\your\save\file"
+```
+
+Detects the franchise-controlled team (via the user-controlled coach) and
+writes one folder per season/week to `data/snapshots/y<year>-wk<week>/` -
+e.g. `data/snapshots/y0-wk02/`. **Snapshots are never overwritten** except by
+re-running the same week again; every new week/season you parse adds a new
+folder, so history accumulates automatically and nothing is lost when you
+snapshot a later save.
+
+## 3. Build
+
+```
+npm run build
+```
+
+Reads the latest snapshot in the archive and writes to `data/site/`:
+
+- `top25.json` - ranked teams (whichever poll has data yet: CFP, else
+  Coaches, else Media), with week-over-week rank movement.
+- `team-spotlight.json` - the franchise team's most recent published game.
+- `player-spotlight.json` - that game's standout performer plus 2-3 runners-up.
+- `manifest.json` - franchise team identity and which snapshots exist.
+
+Safe to re-run any time; it always rebuilds from the archive rather than
+mutating prior output.
+
+## Ongoing use
+
+Each week (or whenever you want fresh data), re-run steps 2 and 3 against
+the current save file. Step 2 adds a new snapshot alongside the old ones;
+step 3 rebuilds `data/site/` from whichever snapshot is now latest.
+
+## Diagnostics
 
 ```
 npm run list-tables -- "C:\path\to\your\save\file"
 ```
 
-This prints every table name, its unique ID, and record capacity.
-
-## 3. Export to JSON
-
-```
-npm run export -- "C:\path\to\your\save\file" [outputDir] [--tables=Team,Player] [--all]
-```
-
-- No flags: exports a curated default set of common tables (Team, Player,
-  Coach, Roster, Standings, Schedule, etc. — only the ones that actually
-  exist in your save; missing ones are skipped with a warning).
-- `--tables=Name1,Name2`: export specific tables by name (use the names from
-  step 2).
-- `--all`: dump every table in the save (slow, includes internal engine
-  tables you probably don't want for a webapp).
-
-Output goes to `output/` by default: one JSON file per table, plus an
-`index.json` manifest listing what was exported and how many records each
-table has.
-
-Reference fields (foreign keys to other tables, e.g. a player's team) are
-exported as both the raw value and a `<field>_ref: { tableId, rowNumber }`
-so a webapp can resolve relationships between the JSON files.
+Prints every table name/ID/record-count in a save - useful if you want to
+extend the parser to pull more data later.
 
 ## Next step: the webapp
 
-This repo only produces the JSON. Point a separate frontend (e.g. Next.js)
-at the files in `output/`, or adapt `src/exportFranchise.js` to write into
-a database/API instead of flat files once you know what the webapp needs.
+This repo only produces the JSON in `data/site/`. Point a separate frontend
+(e.g. Next.js) at those three files.

@@ -1,11 +1,12 @@
 {
   "name": "cfb27-franchise-export",
   "version": "1.0.0",
-  "description": "Parses EA Sports College Football 27 dynasty/franchise save files into JSON for use in a webapp.",
-  "main": "src/exportFranchise.js",
+  "description": "Parses EA Sports College Football 27 dynasty saves into Top 25 / weekly team spotlight / weekly player spotlight JSON for a webapp, scoped to the franchise-controlled team.",
+  "main": "src/build.js",
   "type": "module",
   "scripts": {
-    "export": "node src/exportFranchise.js",
+    "snapshot": "node src/snapshot.js",
+    "build": "node src/build.js",
     "list-tables": "node src/listTables.js"
   },
   "keywords": [
