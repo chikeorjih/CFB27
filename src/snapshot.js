@@ -26,6 +26,9 @@ const TEAM_FIELDS = [
   'ConfWin', 'ConfLoss', 'ConfTie', 'NonConfWin', 'NonConfLoss', 'NonConfTie',
   'SeasonWinLossStreak', 'PrestigeRank', 'PrestigeDisplay', 'TeamPrestige',
   'TEAM_RATINGOVR', 'TEAM_RATINGOFF', 'TEAM_RATINGDEF',
+  'TEAM_BACKGROUNDCOLORR', 'TEAM_BACKGROUNDCOLORG', 'TEAM_BACKGROUNDCOLORB',
+  'TEAM_BACKGROUNDCOLORR2', 'TEAM_BACKGROUNDCOLORG2', 'TEAM_BACKGROUNDCOLORB2',
+  'TopClassRank', 'TopClassConferenceRank', 'CommittedPlayers', 'UserCharacter', 'Roster',
 ];
 
 const COACH_FIELDS = ['IsUserControlled', 'TeamIndex', 'FirstName', 'LastName'];
@@ -47,6 +50,7 @@ const TEAM_STATS_FIELDS = [
 const PLAYER_FIELDS = [
   'TeamIndex', 'FirstName', 'LastName', 'Position', 'OverallRating', 'GameStats',
   'TraitDevelopment', 'ProspectStarRating', 'SchoolYear', 'JerseyNum',
+  'PLYR_HOME_STATE', 'PLYR_HOME_TOWN',
 ];
 
 function pad(n) {
@@ -106,6 +110,68 @@ async function buildRosterGameLogs(franchise, tableCache, roster) {
   return logs;
 }
 
+// Resolves only the franchise team's committed recruits (not the other 142
+// teams') by following Team.CommittedPlayers, then looking their details up
+// in the already-read lite Player rows - no extra table scan needed.
+async function resolveCommits(tableCache, userTeam, playersByIndex) {
+  if (!userTeam.CommittedPlayersRef?.tableId) return [];
+  const arrRow = await resolveRef(tableCache, userTeam.CommittedPlayersRef);
+  if (!arrRow) return [];
+
+  const commits = [];
+  for (const ref of Object.values(arrRow)) {
+    if (!ref || typeof ref !== 'object' || !ref.tableId) continue;
+    const player = playersByIndex.get(ref.rowNumber);
+    if (!player) continue;
+    commits.push({
+      playerId: player.index,
+      name: `${player.FirstName} ${player.LastName}`,
+      position: player.Position,
+      stars: player.ProspectStarRating ?? null,
+      homeState: player.PLYR_HOME_STATE ?? null,
+      homeTown: player.PLYR_HOME_TOWN ?? null,
+    });
+  }
+  return commits;
+}
+
+// Team.Roster (an array the team record itself maintains) is the reliable
+// current-roster signal - Player.TeamIndex can be stale on individual player
+// rows (observed: an entire 85-man group whose own TeamIndex field still
+// pointed at a different team than the one that actually lists them on its
+// Team.Roster). Same class of bug as the Coach.TeamIndex/Team.UserCharacter
+// mismatch, just on player records instead of the coach record.
+async function resolveRoster(tableCache, userTeam, playersByIndex) {
+  if (!userTeam.RosterRef?.tableId) return [];
+  const arrRow = await resolveRef(tableCache, userTeam.RosterRef);
+  if (!arrRow) return [];
+
+  const roster = [];
+  for (const ref of Object.values(arrRow)) {
+    if (!ref || typeof ref !== 'object' || !ref.tableId) continue;
+    const player = playersByIndex.get(ref.rowNumber);
+    if (player) roster.push(player);
+  }
+  return roster;
+}
+
+function findNextGame(seasonGames, teamsById, userTeamId) {
+  const upcoming = seasonGames
+    .filter((g) => {
+      const isHome = g.HomeTeamRef?.rowNumber === userTeamId;
+      const isAway = g.AwayTeamRef?.rowNumber === userTeamId;
+      return (isHome || isAway) && g.GameStatus === 'Unplayed';
+    })
+    .sort((a, b) => (a.SeasonWeek ?? 0) - (b.SeasonWeek ?? 0));
+
+  const next = upcoming[0];
+  if (!next) return null;
+  const isHome = next.HomeTeamRef.rowNumber === userTeamId;
+  const opponentId = isHome ? next.AwayTeamRef.rowNumber : next.HomeTeamRef.rowNumber;
+  const opponent = teamsById.get(opponentId);
+  return { week: next.SeasonWeek, opponentId, opponentName: opponent?.DisplayName ?? null, isHome };
+}
+
 async function main() {
   const [filePath, outDirArg] = process.argv.slice(2);
   if (!filePath) {
@@ -122,13 +188,26 @@ async function main() {
   if (!seasonInfo) throw new Error('SeasonInfo table not found or empty - cannot determine current week.');
 
   console.log('  finding franchise-controlled team...');
-  const { records: coaches } = await readAll(franchise, 'Coach', COACH_FIELDS);
-  const userCoach = coaches.find((c) => c.IsUserControlled);
-  if (!userCoach) throw new Error('No user-controlled coach found in this save.');
-  const userTeamId = userCoach.TeamIndex;
-
   const { records: teams } = await readAll(franchise, 'Team', TEAM_FIELDS);
-  const userTeam = teams.find((t) => t.index === userTeamId);
+  const teamsById = new Map(teams.map((t) => [t.index, t]));
+
+  // Team.UserCharacter (which team's coach slot is explicitly tied to the
+  // human profile) is the reliable signal. Coach.TeamIndex can go stale -
+  // e.g. in one observed save, the user's coach record still pointed at a
+  // team he'd apparently left, while the *team's own* UserCharacter field
+  // correctly pointed back at his coach row from the new team's side.
+  let userTeam = teams.find((t) => t.UserCharacterRef?.tableId);
+  let userTeamId = userTeam?.index;
+
+  if (userTeamId == null) {
+    console.log('  no team has UserCharacter set - falling back to Coach.IsUserControlled...');
+    const { records: coaches } = await readAll(franchise, 'Coach', COACH_FIELDS);
+    const userCoach = coaches.find((c) => c.IsUserControlled);
+    if (!userCoach) throw new Error('No user-controlled coach or team found in this save.');
+    userTeamId = userCoach.TeamIndex;
+    userTeam = teamsById.get(userTeamId);
+  }
+
   console.log(`  franchise team: ${userTeam?.DisplayName ?? userTeamId}`);
 
   console.log('  resolving conference membership...');
@@ -142,11 +221,16 @@ async function main() {
 
   console.log('  reading roster for franchise team only...');
   const { records: allPlayersLite } = await readAll(franchise, 'Player', PLAYER_FIELDS);
-  const roster = allPlayersLite.filter((p) => p.TeamIndex === userTeamId);
+  const playersByIndex = new Map(allPlayersLite.map((p) => [p.index, p]));
+  const roster = userTeam ? await resolveRoster(tableCache, userTeam, playersByIndex) : [];
   console.log(`    ${roster.length} players on roster`);
 
   console.log('  resolving roster game logs...');
   const rosterGameLogs = await buildRosterGameLogs(franchise, tableCache, roster);
+
+  console.log('  resolving recruiting class + next game (franchise team only)...');
+  const commits = userTeam ? await resolveCommits(tableCache, userTeam, playersByIndex) : [];
+  const nextGame = findNextGame(seasonGames, teamsById, userTeamId);
 
   const snapshotId = `y${seasonInfo.CurrentYear}-wk${pad(seasonInfo.CurrentWeek)}`;
   const outBase = path.resolve(outDirArg ?? 'data/snapshots');
@@ -159,6 +243,7 @@ async function main() {
   await writeFile(path.join(outDir, 'ConferenceMap.json'), JSON.stringify(conferenceMap), 'utf8');
   await writeFile(path.join(outDir, 'Roster.json'), JSON.stringify(roster), 'utf8');
   await writeFile(path.join(outDir, 'RosterGameLogs.json'), JSON.stringify(rosterGameLogs), 'utf8');
+  await writeFile(path.join(outDir, 'TeamReport.json'), JSON.stringify({ commits, nextGame }), 'utf8');
 
   const meta = {
     snapshotId,

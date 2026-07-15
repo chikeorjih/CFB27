@@ -1,0 +1,170 @@
+export interface TeamColors {
+  primary: string | null;
+  secondary: string | null;
+}
+
+export interface PollBlock {
+  rank: number | null;
+  lastWeekRank: number | null;
+  points: number | null;
+}
+
+export interface TeamSummary {
+  id: number;
+  name: { display: string; short: string; nickname: string };
+  colors: TeamColors;
+  conference: string | null;
+  isUserTeam: boolean;
+  record: { wins: number; losses: number; ties: number };
+  winLossStreak: number | null;
+  polls: { cfp: PollBlock; coaches: PollBlock; media: PollBlock };
+  prestige: { rank: number | null; display: string | null };
+  ratings: { overall: number | null; offense: number | null; defense: number | null };
+}
+
+export interface Top25Entry {
+  rank: number;
+  movement: number | null;
+  team: TeamSummary;
+}
+
+export interface Top25Data {
+  generatedAt: string;
+  snapshotId: string;
+  poll: 'cfp' | 'coaches' | 'media';
+  teams: Top25Entry[];
+}
+
+export interface QuarterFlowPoint {
+  quarter: string;
+  usPoints: number;
+  oppPoints: number;
+  usCumulative: number;
+  oppCumulative: number;
+  margin: number;
+}
+
+export interface EfficiencyBlock {
+  redzonePct: number | null;
+  redzoneAttempts: number | null;
+  redzoneTDs: number | null;
+  thirdDownPct: number | null;
+  thirdDownAttempts: number | null;
+  fourthDownPct: number | null;
+  possessionSeconds: number | null;
+  turnoverMargin: number;
+  takeaways: number | null;
+  giveaways: number | null;
+  sacksFor: number | null;
+  sacksAllowed: number | null;
+  totalYards: number | null;
+  penaltyYards: number | null;
+  penalties: number | null;
+  yardsPerPlayProxy: number | null;
+}
+
+export interface ThreePointTakeaway {
+  good: string[];
+  bad: string[];
+  bigPicture: string[];
+}
+
+export interface TeamSpotlightGame {
+  opponent: { id: number; name: string | null };
+  isHome: boolean;
+  result: 'W' | 'L' | 'T';
+  score: { us: number; opponent: number; margin: number };
+  date: { month: number; day: number };
+  attendance: number | null;
+  quarterFlow: QuarterFlowPoint[];
+  efficiency: EfficiencyBlock;
+  opponentEfficiency: EfficiencyBlock;
+  threePointTakeaway: ThreePointTakeaway;
+}
+
+export interface TeamSpotlightData {
+  generatedAt: string;
+  snapshotId: string;
+  team: TeamSummary;
+  week: number | null;
+  game: TeamSpotlightGame | null;
+  note?: string;
+}
+
+export interface PlayerStatLine {
+  playerId: number;
+  name: string;
+  position: string;
+  statType: 'GameOffensiveStats' | 'GameDefensiveStats' | 'GameOLineStats' | 'GameKickingStats';
+  gameRating: number | null;
+  stats: Record<string, number>;
+}
+
+export interface PlayerSpotlightData {
+  generatedAt: string;
+  snapshotId: string;
+  teamId: number;
+  week: number | null;
+  spotlight: PlayerStatLine | null;
+  alsoNotable: PlayerStatLine[];
+  note?: string;
+}
+
+export interface RecruitCommit {
+  playerId: number;
+  name: string;
+  position: string;
+  stars: number | null;
+  homeState: string | null;
+  homeTown: string | null;
+}
+
+export interface NextGame {
+  week: number;
+  opponentId: number;
+  opponentName: string | null;
+  isHome: boolean;
+}
+
+export interface TeamReportData {
+  generatedAt: string;
+  snapshotId: string;
+  recruiting: {
+    nationalClassRank: number | null;
+    conferenceClassRank: number | null;
+    commits: RecruitCommit[];
+  };
+  nextGame: NextGame | null;
+}
+
+export interface PunditMemory {
+  saidLastWeek: string;
+  followUp: string | null;
+}
+
+export interface PunditTake {
+  id: string;
+  name: string;
+  role: string;
+  colors: { primary: string; secondary: string };
+  weekRecap: string;
+  teamTake: string;
+  verdict: string;
+  detailedSummary: string[];
+  memory: PunditMemory | null;
+}
+
+export interface PunditsData {
+  generatedAt: string;
+  snapshotId: string;
+  takes: PunditTake[];
+}
+
+export interface Manifest {
+  generatedAt: string;
+  currentSnapshot: { snapshotId: string; seasonYear: number; week: number };
+  availableSnapshots: { snapshotId: string; seasonYear: number; week: number; gameWeek: number | null }[];
+  archiveDepth: number;
+  userTeamId: number;
+  userTeamName: string;
+}

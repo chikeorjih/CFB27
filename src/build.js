@@ -1,5 +1,6 @@
 import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { buildPunditTakes } from './build/pundits.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -68,6 +69,12 @@ function teamRecord(team) {
   };
 }
 
+function toHex(r, g, b) {
+  if (r == null || g == null || b == null) return null;
+  const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+  return `#${[clamp(r), clamp(g), clamp(b)].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
 function summarizeTeam(team, conferenceByTeamId, userTeamId) {
   if (!team) return null;
   return {
@@ -76,6 +83,10 @@ function summarizeTeam(team, conferenceByTeamId, userTeamId) {
       display: team.DisplayName,
       short: team.ShortName,
       nickname: team.NickName,
+    },
+    colors: {
+      primary: toHex(team.TEAM_BACKGROUNDCOLORR, team.TEAM_BACKGROUNDCOLORG, team.TEAM_BACKGROUNDCOLORB),
+      secondary: toHex(team.TEAM_BACKGROUNDCOLORR2, team.TEAM_BACKGROUNDCOLORG2, team.TEAM_BACKGROUNDCOLORB2),
     },
     conference: conferenceByTeamId.get(team.index) ?? null,
     isUserTeam: team.index === userTeamId,
@@ -223,21 +234,25 @@ function buildTeamSpotlight(snap, teamsById, conferenceByTeamId) {
   const game = findLatestPublishedGame(snap.SeasonGame, snap.meta.userTeamId);
 
   if (!game) {
-    return { team: teamSummary, week: null, game: null, note: 'No published games yet this season.' };
+    return { snapshotId: snap.meta.snapshotId, team: teamSummary, week: null, game: null, note: 'No published games yet this season.' };
   }
 
   const isHome = game.HomeTeamRef.rowNumber === snap.meta.userTeamId;
   const opponentId = isHome ? game.AwayTeamRef.rowNumber : game.HomeTeamRef.rowNumber;
   const opponent = teamsById.get(opponentId);
   const ourStatsRef = isHome ? game.HomeTeamStatCacheRef : game.AwayTeamStatCacheRef;
+  const oppStatsRef = isHome ? game.AwayTeamStatCacheRef : game.HomeTeamStatCacheRef;
   const ourStats = ourStatsRef ? snap.teamStatsById.get(ourStatsRef.rowNumber) : null;
+  const oppStats = oppStatsRef ? snap.teamStatsById.get(oppStatsRef.rowNumber) : null;
   const ourScore = isHome ? game.HomeScore : game.AwayScore;
   const oppScore = isHome ? game.AwayScore : game.HomeScore;
   const margin = ourScore - oppScore;
   const result = ourScore > oppScore ? 'W' : ourScore < oppScore ? 'L' : 'T';
   const efficiency = computeEfficiency(ourStats);
+  const opponentEfficiency = computeEfficiency(oppStats);
 
   return {
+    snapshotId: snap.meta.snapshotId,
     team: teamSummary,
     week: game.SeasonWeek,
     game: {
@@ -249,6 +264,7 @@ function buildTeamSpotlight(snap, teamsById, conferenceByTeamId) {
       attendance: game.Attendance ?? null,
       quarterFlow: quarterFlow(game, isHome),
       efficiency,
+      opponentEfficiency,
       threePointTakeaway: threePointTakeaway(efficiency, teamSummary, result, margin),
     },
   };
@@ -286,6 +302,86 @@ function buildPlayerSpotlight(snap) {
   };
 }
 
+// Builds all four documents for one snapshot, writing to
+// data/site/weeks/<snapshotId>/ so every parsed week stays browsable rather
+// than only ever showing the latest one.
+async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
+  const [Team, SeasonGame, TeamStats, ConferenceMap, Roster, RosterGameLogs, TeamReport] = await Promise.all([
+    loadJson(meta.dir, 'Team'),
+    loadJson(meta.dir, 'SeasonGame'),
+    loadJson(meta.dir, 'TeamStats'),
+    loadJson(meta.dir, 'ConferenceMap'),
+    loadJson(meta.dir, 'Roster'),
+    loadJson(meta.dir, 'RosterGameLogs'),
+    loadJson(meta.dir, 'TeamReport'),
+  ]);
+
+  const teamsById = new Map(Team.map((t) => [t.index, t]));
+  const conferenceByTeamId = new Map();
+  for (const conf of Object.values(ConferenceMap)) {
+    for (const teamId of conf.teamIndexes) conferenceByTeamId.set(teamId, conf.name);
+  }
+
+  const snap = {
+    meta,
+    SeasonGame,
+    Roster,
+    RosterGameLogs,
+    teamStatsById: new Map(TeamStats.map((s) => [s.index, s])),
+  };
+
+  const generatedAt = new Date().toISOString();
+
+  const top25 = buildTop25(Team, conferenceByTeamId, meta.userTeamId);
+  await writeJson(path.join(weekOutDir, 'top25.json'), { generatedAt, snapshotId: meta.snapshotId, ...top25 });
+
+  const teamSpotlight = buildTeamSpotlight(snap, teamsById, conferenceByTeamId);
+  await writeJson(path.join(weekOutDir, 'team-spotlight.json'), { generatedAt, snapshotId: meta.snapshotId, ...teamSpotlight });
+
+  const playerSpotlight = buildPlayerSpotlight(snap);
+  await writeJson(path.join(weekOutDir, 'player-spotlight.json'), {
+    generatedAt,
+    snapshotId: meta.snapshotId,
+    teamId: meta.userTeamId,
+    ...playerSpotlight,
+  });
+
+  const userTeamRecord = teamsById.get(meta.userTeamId);
+  const recruiting = {
+    nationalClassRank: userTeamRecord?.TopClassRank ?? null,
+    conferenceClassRank: userTeamRecord?.TopClassConferenceRank ?? null,
+    commits: TeamReport.commits,
+  };
+  await writeJson(path.join(weekOutDir, 'team-report.json'), {
+    generatedAt,
+    snapshotId: meta.snapshotId,
+    recruiting,
+    nextGame: TeamReport.nextGame,
+  });
+
+  // Pundits are generated here (not in the web app) so they're computed once
+  // and persisted - the web app just reads pundits.json. This also means
+  // each week's roundtable can read the *previous* week's pundits.json for
+  // continuity ("last week I said...") since weeks are always built in
+  // chronological order.
+  let previousPundits = null;
+  if (previousWeekOutDir) {
+    try {
+      previousPundits = await loadJson(previousWeekOutDir, 'pundits');
+    } catch {
+      // no prior pundits.json (e.g. archive predates this feature) - fine, memory just starts fresh
+    }
+  }
+  const punditTakes = buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame }, previousPundits);
+  await writeJson(path.join(weekOutDir, 'pundits.json'), { generatedAt, snapshotId: meta.snapshotId, takes: punditTakes });
+
+  // The snapshot's own meta.week is "CurrentWeek" from the save (can be
+  // mid-week, ahead of the last completed game). The team-spotlight's game
+  // week is the actual last-played game, which is what's shown throughout
+  // the page - return it so the week selector labels match.
+  return teamSpotlight.week;
+}
+
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
   const snapshotsDir = path.resolve(flags.snapshots ?? 'data/snapshots');
@@ -298,59 +394,28 @@ async function main() {
   }
 
   const latestMeta = snapshotMetas[snapshotMetas.length - 1];
-  console.log(`Building from snapshot ${latestMeta.snapshotId} (${snapshotMetas.length} snapshot(s) in archive)`);
-  console.log(`Franchise team: ${latestMeta.userTeamName}`);
+  console.log(`${snapshotMetas.length} snapshot(s) in archive, latest: ${latestMeta.snapshotId} (${latestMeta.userTeamName})`);
 
-  const [Team, SeasonGame, TeamStats, ConferenceMap, Roster, RosterGameLogs] = await Promise.all([
-    loadJson(latestMeta.dir, 'Team'),
-    loadJson(latestMeta.dir, 'SeasonGame'),
-    loadJson(latestMeta.dir, 'TeamStats'),
-    loadJson(latestMeta.dir, 'ConferenceMap'),
-    loadJson(latestMeta.dir, 'Roster'),
-    loadJson(latestMeta.dir, 'RosterGameLogs'),
-  ]);
-
-  const teamsById = new Map(Team.map((t) => [t.index, t]));
-  const conferenceByTeamId = new Map();
-  for (const conf of Object.values(ConferenceMap)) {
-    for (const teamId of conf.teamIndexes) conferenceByTeamId.set(teamId, conf.name);
+  const availableSnapshots = [];
+  let previousWeekOutDir = null;
+  for (const meta of snapshotMetas) {
+    console.log(`Building week ${meta.snapshotId}...`);
+    const weekOutDir = path.join(outDir, 'weeks', meta.snapshotId);
+    const gameWeek = await buildForSnapshot(meta, weekOutDir, previousWeekOutDir);
+    availableSnapshots.push({ snapshotId: meta.snapshotId, seasonYear: meta.seasonYear, week: meta.week, gameWeek });
+    previousWeekOutDir = weekOutDir;
   }
-
-  const snap = {
-    meta: latestMeta,
-    SeasonGame,
-    Roster,
-    RosterGameLogs,
-    teamStatsById: new Map(TeamStats.map((s) => [s.index, s])),
-  };
-
-  console.log('Building top25.json...');
-  const top25 = buildTop25(Team, conferenceByTeamId, latestMeta.userTeamId);
-  await writeJson(path.join(outDir, 'top25.json'), { generatedAt: new Date().toISOString(), snapshotId: latestMeta.snapshotId, ...top25 });
-
-  console.log('Building team-spotlight.json...');
-  const teamSpotlight = buildTeamSpotlight(snap, teamsById, conferenceByTeamId);
-  await writeJson(path.join(outDir, 'team-spotlight.json'), { generatedAt: new Date().toISOString(), snapshotId: latestMeta.snapshotId, ...teamSpotlight });
-
-  console.log('Building player-spotlight.json...');
-  const playerSpotlight = buildPlayerSpotlight(snap);
-  await writeJson(path.join(outDir, 'player-spotlight.json'), {
-    generatedAt: new Date().toISOString(),
-    snapshotId: latestMeta.snapshotId,
-    teamId: latestMeta.userTeamId,
-    ...playerSpotlight,
-  });
 
   await writeJson(path.join(outDir, 'manifest.json'), {
     generatedAt: new Date().toISOString(),
     currentSnapshot: { snapshotId: latestMeta.snapshotId, seasonYear: latestMeta.seasonYear, week: latestMeta.week },
-    availableSnapshots: snapshotMetas.map((m) => ({ snapshotId: m.snapshotId, seasonYear: m.seasonYear, week: m.week })),
+    availableSnapshots,
     archiveDepth: snapshotMetas.length,
     userTeamId: latestMeta.userTeamId,
     userTeamName: latestMeta.userTeamName,
   });
 
-  console.log(`\nDone. Site data written to ${outDir}`);
+  console.log(`\nDone. Site data written to ${outDir} (${snapshotMetas.length} week(s))`);
 }
 
 main().catch((err) => {

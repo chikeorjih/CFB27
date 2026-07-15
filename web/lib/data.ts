@@ -1,0 +1,29 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { Manifest, PlayerSpotlightData, PunditsData, TeamReportData, Top25Data, TeamSpotlightData } from './types';
+
+// The parser (../src/snapshot.js + ../src/build.js) writes here. This app
+// only reads it - re-run `npm run snapshot` + `npm run build` in the repo
+// root to refresh, then reload the page (no server restart needed). Every
+// parsed week gets its own folder under weeks/<snapshotId>/, so past weeks
+// stay browsable instead of being overwritten by the latest one.
+const SITE_DATA_DIR = path.join(process.cwd(), '..', 'data', 'site');
+
+async function loadJson<T>(...segments: string[]): Promise<T> {
+  const raw = await readFile(path.join(SITE_DATA_DIR, ...segments.slice(0, -1), `${segments.at(-1)}.json`), 'utf8');
+  return JSON.parse(raw) as T;
+}
+
+export const getManifest = () => loadJson<Manifest>('manifest');
+
+export async function resolveWeek(snapshotId?: string): Promise<string> {
+  if (snapshotId) return snapshotId;
+  const manifest = await getManifest();
+  return manifest.currentSnapshot.snapshotId;
+}
+
+export const getTop25 = (snapshotId: string) => loadJson<Top25Data>('weeks', snapshotId, 'top25');
+export const getTeamSpotlight = (snapshotId: string) => loadJson<TeamSpotlightData>('weeks', snapshotId, 'team-spotlight');
+export const getPlayerSpotlight = (snapshotId: string) => loadJson<PlayerSpotlightData>('weeks', snapshotId, 'player-spotlight');
+export const getTeamReport = (snapshotId: string) => loadJson<TeamReportData>('weeks', snapshotId, 'team-report');
+export const getPundits = (snapshotId: string) => loadJson<PunditsData>('weeks', snapshotId, 'pundits');
