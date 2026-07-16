@@ -1,4 +1,5 @@
 import type { Manifest } from "@/lib/types";
+import { WeekSelector } from "./WeekSelector";
 
 export function SiteHeader({
   manifest,
@@ -13,11 +14,11 @@ export function SiteHeader({
 }) {
   const isLatest = manifest.currentSnapshot.snapshotId === activeSnapshotId;
   return (
-    <header className="border-b border-border bg-surface/60">
-      <div className="flex w-full flex-col gap-1 px-6 py-6 sm:flex-row sm:items-end sm:justify-between lg:px-10">
-        <div>
-          <p className="eyebrow text-[11px] text-muted">{manifest.userTeamName} Dynasty Beat</p>
-          <h1 className="font-headline text-3xl font-bold italic sm:text-4xl">The Weekly Snap</h1>
+    <header className="border-b border-border bg-surface/80 backdrop-blur-sm">
+      <div className="flex w-full flex-col gap-2 px-6 py-2.5 sm:flex-row sm:items-center sm:justify-between lg:px-10">
+        <div className="flex flex-wrap items-center gap-4">
+          <h1 className="font-headline text-lg font-bold italic sm:text-xl">The Weekly Snap</h1>
+          <WeekSelector weeks={manifest.availableSnapshots} activeSnapshotId={activeSnapshotId} />
         </div>
         <div className="text-left text-xs text-muted sm:text-right">
           <p>

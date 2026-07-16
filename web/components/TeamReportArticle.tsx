@@ -36,7 +36,7 @@ export function TeamReportArticle({
   const deskName = nickname ? `${nickname} Insider` : `${teamName} Insider`;
 
   return (
-    <section className="@container overflow-hidden rounded-xl border border-border bg-surface">
+    <section className="@container overflow-hidden border border-border bg-surface">
       <div className="h-1" style={{ background: colors.primary ?? "#333" }} />
       {/* Container query (not viewport) - matches PunditsPanel's rail/mobile
           behavior: only splits into article + stat rail when genuinely wide. */}
@@ -56,7 +56,7 @@ export function TeamReportArticle({
                 <p className="eyebrow mb-1.5 text-[10px]" style={{ color: colors.primary ?? undefined }}>
                   {SECTION_LABELS[i]}
                 </p>
-                <p className="font-headline text-[1.05rem] leading-relaxed text-foreground/95">{text}</p>
+                <p className="text-[1.05rem] leading-relaxed text-foreground/95">{text}</p>
               </div>
             ))}
           </div>

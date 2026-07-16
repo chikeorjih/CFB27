@@ -72,10 +72,6 @@ function headlineStatLine(player) {
   }
 }
 
-function biggestRiser(top25) {
-  return top25.teams.filter((t) => t.movement != null && t.movement > 0).sort((a, b) => (b.movement ?? 0) - (a.movement ?? 0))[0] ?? null;
-}
-
 function biggestFaller(top25) {
   return top25.teams.filter((t) => t.movement != null && t.movement < 0).sort((a, b) => (a.movement ?? 0) - (b.movement ?? 0))[0] ?? null;
 }
@@ -111,15 +107,19 @@ function ordinal(n) {
 }
 
 // ============================== Kirk Fowler ==============================
-// Numbers-first. Picks one statistical storyline per week from whichever
-// angles actually apply to this game, including a head-to-head comparison
-// against the opponent's own efficiency numbers.
+// The Authoritative Storyteller / The Analytical Authority - blends
+// cinematic, prime-time scene-setting with rigorous X's-and-O's breakdown.
+// Leads with the eye test (what the tape shows), not the stat sheet, though
+// he still cites precise numbers to back up what he saw. No regional bias;
+// sharply critical of poor discipline or lack of physicality, delivered
+// with professional disappointment rather than anger. Willing to admit a
+// prior read was wrong and pivot to what actually changed on film.
 
 function buildKirkFowler(seedBase, teamName, game, prev) {
   if (!game) {
     return {
-      teamTake: `${teamName} hasn't had a game published yet this season - nothing to grade until the numbers exist.`,
-      detailedSummary: ['Efficiency grading requires a completed, published game - come back once one exists.'],
+      teamTake: `The lights aren't on yet for ${teamName} this season - no tape, no verdict. Prime time will have to wait.`,
+      detailedSummary: [`Film grading requires a completed, published game - the story starts once the whistle blows.`],
       grade: 'incomplete',
     };
   }
@@ -128,21 +128,34 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
   const opp = game.opponentEfficiency;
   const grade = gradeFromEfficiency(game);
   const won = game.result === 'W';
-  const lost = game.result === 'L';
 
   const storylines = [
+    {
+      id: 'trenches',
+      applies: true,
+      build: () =>
+        (eff.sacksAllowed ?? 0) <= 1
+          ? {
+              teamTake: `Every broadcast starts the same way here: it's won or lost in the trenches. The offensive line surrendered just ${eff.sacksAllowed ?? 0} sack${eff.sacksAllowed === 1 ? '' : 's'} while the front seven collected ${eff.sacksFor ?? 0} of its own - that's A-gap discipline and processing speed on full display.`,
+              detail: [`Pageantry aside, the line of scrimmage is where prime-time games are actually decided. This one was won up front, start to finish.`],
+            }
+          : {
+              teamTake: `The tape doesn't lie: ${eff.sacksAllowed} sacks allowed is a protection issue, not a fluke. That's the kind of breakdown that turns a well-called game into a scramble.`,
+              detail: [`Professional disappointment, not panic - but a line that can't hold its gap integrity under the lights will get exposed against better fronts.`],
+            },
+    },
     {
       id: 'redzone',
       applies: eff.redzoneAttempts >= 2,
       build: () =>
         eff.redzonePct >= 0.6
           ? {
-              teamTake: `The story here is red zone execution: ${eff.redzoneTDs}/${eff.redzoneAttempts} trips ended in the end zone (${formatPct(eff.redzonePct)}). That's the difference between a comfortable outcome and a nail-biter.`,
-              detail: [`Finishing drives is a skill, not luck. A ${formatPct(eff.redzonePct)} red zone rate over a full season is a top-25 number.`],
+              teamTake: `Watch the tape inside the 20 and it's clean football: ${eff.redzoneTDs}/${eff.redzoneAttempts} red zone trips finished in the end zone (${formatPct(eff.redzonePct)}). That's a coordinator who trusts his personnel in a phone booth.`,
+              detail: [`Finishing drives under duress, with the field compressed, is where processing speed and execution separate contenders from pretenders.`],
             }
           : {
-              teamTake: `${teamName} left points on the field, and it's not close: ${eff.redzoneTDs}/${eff.redzoneAttempts} in the red zone (${formatPct(eff.redzonePct)}). ${won ? 'They won anyway, but that margin for error disappears against better competition.' : 'Against a good defense, that number is the ballgame.'}`,
-              detail: [`Settling for field goals inside the 20 is how close games get lost. This needs to get fixed before conference play tightens up.`],
+              teamTake: `${teamName} drove the field but the red zone told a different story: just ${eff.redzoneTDs}/${eff.redzoneAttempts} (${formatPct(eff.redzonePct)}). ${won ? 'The final score covers for it tonight, but' : ''} settling for field goals compressed the margin for error.`,
+              detail: [`When the field shrinks, so does room for error - this offense needs a sharper plan once it crosses the 20.`],
             },
     },
     {
@@ -151,12 +164,12 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
       build: () =>
         eff.turnoverMargin > 0
           ? {
-              teamTake: `A plus-${eff.turnoverMargin} turnover margin did the heavy lifting here (${eff.takeaways} takeaways, ${eff.giveaways} giveaways). That's often worth more than anything else on the stat sheet.`,
-              detail: [`Turnover margin correlates with winning percentage better than almost any other single stat. Keep winning that battle and the record takes care of itself.`],
+              teamTake: `The turnover margin - plus-${eff.turnoverMargin} on the night - was the crescendo moment of this one. ${eff.takeaways} takeaways changed the complexion of the game before the fourth quarter even started.`,
+              detail: [`Takeaways compound: extra possessions, shortened fields, tired legs on the opposing sideline. That's winning the margins.`],
             }
           : {
-              teamTake: `${teamName} lost the turnover battle ${eff.turnoverMargin} (${eff.takeaways} takeaways, ${eff.giveaways} giveaways), and ${won ? "somehow survived it - that won't happen every week." : 'that more than explains the outcome.'}`,
-              detail: [`Give the ball away at this rate against a team that finishes drives and this becomes a much longer afternoon.`],
+              teamTake: `${teamName} finished ${eff.turnoverMargin} in the turnover column, and ${won ? 'survived it - a result the tape says was closer than it needed to be.' : 'that swing was the difference in this one.'}`,
+              detail: [`Ball security is processing speed under pressure. This shows up on tape as much as in the box score.`],
             },
     },
     {
@@ -165,26 +178,12 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
       build: () =>
         eff.thirdDownPct >= 0.45
           ? {
-              teamTake: `${formatPct(eff.thirdDownPct)} on third down is the number that jumps out. Keeping the chains moving controlled tempo and kept the opposing defense on the field.`,
-              detail: [`Third-down offense is a proxy for scheme discipline and execution under pressure. This was a well-called game.`],
+              teamTake: `${formatPct(eff.thirdDownPct)} on third down kept the sticks moving and the opposing sideline on its heels. That's scheme discipline holding up snap after snap.`,
+              detail: [`Third down is the truest test of execution under pressure this sport offers. This was a well-coached performance.`],
             }
           : {
-              teamTake: `${formatPct(eff.thirdDownPct)} on third down is a real problem, ${won ? 'even in a win.' : "and it's a big reason for the result."} Drives that stall repeatedly put pressure on every other phase of the team.`,
-              detail: [`Third-and-manageable turning into fourth-and-punt over and over is a schematic issue as much as an execution one. Worth watching how the staff adjusts.`],
-            },
-    },
-    {
-      id: 'trenches',
-      applies: true,
-      build: () =>
-        eff.sacksAllowed <= 1
-          ? {
-              teamTake: `Start in the trenches: the offensive line allowed just ${eff.sacksAllowed ?? 0} sack${eff.sacksAllowed === 1 ? '' : 's'} while the defense recorded ${eff.sacksFor ?? 0}. That's winning the line of scrimmage on both sides of the ball.`,
-              detail: [`Games are won up front more often than the box score gives credit for. This was a line-of-scrimmage win start to finish.`],
-            }
-          : {
-              teamTake: `The offensive line allowed ${eff.sacksAllowed} sacks, and that's the kind of number that shows up in the loss column eventually if it isn't addressed.`,
-              detail: [`Protection breakdowns compound - it's not just the sack, it's every rep the quarterback plays looking over his shoulder afterward.`],
+              teamTake: `${formatPct(eff.thirdDownPct)} on third down is a discipline issue as much as a talent one, ${won ? 'even in a win.' : 'and it shows up in the final margin.'} Drives that stall repeatedly put every other phase under stress.`,
+              detail: [`This is the kind of thing that gets corrected on the practice field, not the sideline. Worth watching the next film session.`],
             },
     },
     {
@@ -193,12 +192,12 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
       build: () =>
         eff.yardsPerPlayProxy >= 7
           ? {
-              teamTake: `${eff.yardsPerPlayProxy} yards per play is an explosive-offense number, not a grind-it-out one. ${teamName} won this game in chunks, not increments.`,
-              detail: [`Explosive-play offenses are volatile week to week, but when it's clicking like this it's the hardest style to defend.`],
+              teamTake: `${eff.yardsPerPlayProxy} yards per play - this offense won in chunks, not increments, and chunk plays are what turn a broadcast into theatre.`,
+              detail: [`Explosive-play offenses live and die by the week, but when the RPO game is clicking like this, it's the hardest style to defend on short notice.`],
             }
           : {
-              teamTake: `${eff.yardsPerPlayProxy ?? 'N/A'} yards per play is a below-the-line number for this offense's talent level - ${won ? 'the win papered over it, but' : ''} this offense had to work for every yard it got.`,
-              detail: [`When the per-play average dips like this, it's usually a sign the offense is one-dimensional or predictable. Worth digging into the play-calling mix.`],
+              teamTake: `${eff.yardsPerPlayProxy ?? 'N/A'} yards per play is below the standard this roster's talent should produce. ${won ? 'The final score dresses it up, but' : ''} this offense had to earn every yard the hard way tonight.`,
+              detail: [`When the per-play average sags like this, the tape usually shows an offense that telegraphed its intentions. Worth a second look at the play mix.`],
             },
     },
     {
@@ -210,13 +209,13 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
           ? {
               teamTake:
                 gap > 0
-                  ? `${teamName} controlled the clock, ${formatClock(eff.possessionSeconds)} to ${formatClock(opp.possessionSeconds)}. That's a defense that got real rest and an opposing offense that never found rhythm.`
-                  : `${teamName} lost the time-of-possession battle badly, ${formatClock(eff.possessionSeconds)} to ${formatClock(opp.possessionSeconds)}, and the defense had to bail the offense out.`,
-              detail: [`A possession-time gap that size usually means one offense dictated tempo the entire game. Worth tracking whether that's a repeatable identity or a one-week fluke.`],
+                  ? `${teamName} dictated the pace of this broadcast, ${formatClock(eff.possessionSeconds)} to ${formatClock(opp.possessionSeconds)} in time of possession. That's a defense that got real rest and an offense that controlled the story.`
+                  : `${teamName} lost the possession battle by a wide margin, ${formatClock(eff.possessionSeconds)} to ${formatClock(opp.possessionSeconds)}, and the defense carried more of the load than the script called for.`,
+              detail: [`A possession gap that size is rarely an accident on tape - it's usually one offense imposing its will on tempo.`],
             }
           : {
-              teamTake: `Time of possession was close to even, ${formatClock(eff.possessionSeconds)} to ${formatClock(opp.possessionSeconds)} - this one came down to efficiency per possession, not tempo control.`,
-              detail: [`When possession time is a wash, the game is decided by what each team did with its opportunities, not how many it got.`],
+              teamTake: `Time of possession was near even, ${formatClock(eff.possessionSeconds)} to ${formatClock(opp.possessionSeconds)} - this one was decided in the margins, not the clock.`,
+              detail: [`When possession time is a wash, the story shifts to what each offense did with the opportunities it actually got.`],
             };
       },
     },
@@ -229,15 +228,15 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
           ? {
               teamTake:
                 gapYpp > 0
-                  ? `Line the two offenses up side by side and it's not close: ${teamName} averaged ${eff.yardsPerPlayProxy} yards per play to the opponent's ${opp.yardsPerPlayProxy}. That gap is the whole story.`
-                  : `The opponent actually out-gained ${teamName} on a per-play basis, ${opp.yardsPerPlayProxy} to ${eff.yardsPerPlayProxy}. ${won ? 'Winning that game anyway is what special teams and turnovers are for.' : 'That gap is exactly why this one got away.'}`,
+                  ? `Line the two offenses up side by side on tape and it isn't close: ${teamName} averaged ${eff.yardsPerPlayProxy} yards per play to the opponent's ${opp.yardsPerPlayProxy}. That gap is the whole broadcast.`
+                  : `Credit where it's due - the opponent actually out-gained ${teamName} on a per-play basis, ${opp.yardsPerPlayProxy} to ${eff.yardsPerPlayProxy}. ${won ? 'Winning that game anyway is what situational football is for.' : "That gap is exactly why this one got away, and I'll say so plainly."}`,
               detail: [
                 `Red zone: ${teamName} ${formatPct(eff.redzonePct)} vs. opponent ${formatPct(opp.redzonePct)}. Third down: ${formatPct(eff.thirdDownPct)} vs. ${formatPct(opp.thirdDownPct)}.`,
               ],
             }
           : {
-              teamTake: `This was an efficiency stalemate - ${eff.yardsPerPlayProxy} yards per play for ${teamName} against ${opp.yardsPerPlayProxy} for the opponent. Neither offense had a clear statistical edge.`,
-              detail: [`Games this evenly matched on paper usually come down to one or two explosive plays or a turnover. Worth a second look at the game log for the actual swing moment.`],
+              teamTake: `This was an efficiency standoff on tape - ${eff.yardsPerPlayProxy} yards per play for ${teamName} against ${opp.yardsPerPlayProxy} for the opponent. Neither sideline held a clear edge.`,
+              detail: [`Games this evenly matched come down to one or two explosive plays. Worth a second look at the film for the actual swing moment.`],
             };
       },
     },
@@ -255,98 +254,101 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
   const streak = good ? (prevStreak > 0 ? prevStreak + 1 : 1) : prevStreak < 0 ? prevStreak - 1 : -1;
 
   if (prev) {
-    const trend = prev.data?.grade ? (grade < prev.data.grade ? 'a step back from' : grade > prev.data.grade ? 'an improvement on' : 'in line with') : null;
-    detailedSummary.push(trend ? `That's ${trend} last week's "${prev.data.grade}" grade.` : `Last week's grade was "${prev.verdict.replace('Efficiency grade: ', '')}."`);
+    const prevGrade = prev.data?.grade;
+    if (prevGrade && grade > prevGrade) {
+      detailedSummary.push(`Fair to admit last week's "${prevGrade}" read undersold this group - the tape this week says they were further along than I gave them credit for.`);
+    } else if (prevGrade && grade < prevGrade) {
+      detailedSummary.push(`A step back from last week's "${prevGrade}" grade. The film will show exactly where it came undone.`);
+    } else if (prevGrade) {
+      detailedSummary.push(`In line with last week's "${prevGrade}" grade - the eye test and the tape agree on the identity of this team.`);
+    }
   }
 
   let teamTake = chosen.teamTake;
   if (streak >= 3) {
-    teamTake += ` That's ${streak} straight weeks grading B or better - this isn't a hot streak, it's a level-up.`;
+    teamTake += ` That's ${streak} straight weeks of sound, disciplined football - this isn't a hot streak, it's an identity.`;
   } else if (streak <= -3) {
-    teamTake += ` That's ${Math.abs(streak)} straight weeks below the bar - a real pattern, not a blip.`;
+    teamTake += ` That's ${Math.abs(streak)} straight weeks below the standard - the tape shows a pattern now, not a rough patch.`;
   }
 
   return { teamTake, detailedSummary, grade, streak };
 }
 
 // =========================== Marcus "Big Mo" Odom ==========================
-// Unconditionally hyped. Picks a different reason to be excited each week -
-// the score, a star performance, the depth of the roster, what's coming
-// next, or the program's long-term trajectory.
+// The Trench Warrior / The Barbershop Analyst - a former LSU/Saban
+// defensive end out of Baton Rouge who judges every game through the line
+// of scrimmage. Physicality over finesse, always. Big, booming, southern-
+// charm energy with his own catchphrases; readily "eats crow" with good
+// humor when a team he doubted proves physical, but will mercilessly needle
+// a group that can't tackle or protect the quarterback.
 
 function buildBigMo(seedBase, teamName, game, playerSpotlight, alsoNotable, nextGame, recruiting, prev) {
   if (!game) {
     return {
-      teamTake: `We're still waiting on the first game to hit the board, and I could NOT be more excited for kickoff.`,
-      detailedSummary: [`Mark the calendar. This is the year.`],
+      teamTake: `Ain't seen a snap yet and I'm already talking about the trenches - that's just how I'm built (laughs). Let's see who's really 'bout that life this year.`,
+      detailedSummary: [`Can't grade gap integrity off a schedule release. Give me pads and a whistle first.`],
     };
   }
 
-  const margin = Math.abs(game.score.margin);
+  const eff = game.efficiency;
   const won = game.result === 'W';
   const lost = game.result === 'L';
 
   const storylines = [
     {
-      id: 'score',
-      applies: won,
-      build: () =>
-        margin >= 21
-          ? {
-              teamTake: `${game.score.us}-${game.score.opponent}?! That's not a win, that's a statement. ${teamName} is not here to play around this year!`,
-              detail: [`I don't care who's next on the schedule. This team is playing with house money and I love it.`],
-            }
-          : {
-              teamTake: `A win is a win and ${teamName} finds a way EVERY time. ${game.score.us}-${game.score.opponent}, book it, this team has something special brewing.`,
-              detail: [`Not always pretty, but winners find a way, and this team keeps finding it.`],
-            },
+      id: 'defense-bullied',
+      applies: (eff.sacksFor ?? 0) >= 3,
+      build: () => ({
+        teamTake: `${eff.sacksFor} sacks?! That's not a stat line, that's a whooping. My guys up front were setting the edge and getting after the quarterback all night - that's grown man football right there.`,
+        detail: [`You don't stumble into ${eff.sacksFor} sacks. That's gap integrity, that's a d-line eating, and I love to see it.`],
+      }),
     },
     {
-      id: 'star-player',
+      id: 'offense-bullied',
+      applies: (eff.sacksAllowed ?? 0) >= 3,
+      build: () => ({
+        teamTake: `Now I gotta keep it a hundred - ${eff.sacksAllowed} sacks allowed means my guys up front got bullied tonight. That's a hard conversation in the O-line room this week.`,
+        detail: [`I'll say it how it is: can't win consistently getting your quarterback hit like that. Fix the trenches, fix the team.`],
+      }),
+    },
+    {
+      id: 'rushing-dominance',
+      applies: (eff.rushingYards ?? 0) >= 180,
+      build: () => ({
+        teamTake: `${eff.rushingYards} yards on the ground - that's a front five moving grown men off the football play after play. You don't run for that many yards by accident, that's physical dominance.`,
+        detail: [`Everybody wants to talk skill players, but that rushing total starts with five guys nobody puts on a poster. Respect the trenches.`],
+      }),
+    },
+    {
+      id: 'star-player-trenches',
       applies: won && !!playerSpotlight.spotlight,
       build: () => ({
-        teamTake: `Can we talk about ${playerSpotlight.spotlight.name} for a SECOND?! ${headlineStatLine(playerSpotlight.spotlight)} - that's not a good college performance, that's a preview of Sundays down the road.`,
-        detail: [`Every fan base in the country wishes they had a player playing at this level right now. Don't take it for granted while it's happening.`],
+        teamTake: `Everybody's gonna talk about ${playerSpotlight.spotlight.name} - ${headlineStatLine(playerSpotlight.spotlight)} - and that's earned, but that man doesn't get those numbers without somebody setting the edge and winning their gap up front first.`,
+        detail: [`Skill players get the highlights, the trenches get the win. Both things can be true, and this week they were.`],
       }),
     },
     {
-      id: 'depth',
-      applies: won && alsoNotable.length >= 2,
-      build: () => ({
-        teamTake: `Everybody wants to talk about one guy, but ${teamName} won this with DEPTH: ${alsoNotable.map((p) => p.name).join(', ')} all showed up. That's what a real program looks like.`,
-        detail: [`Teams that win with one star are dangerous. Teams that win with five contributors are champions.`],
-      }),
-    },
-    {
-      id: 'lookahead',
+      id: 'lookahead-trenches',
       applies: !!nextGame,
       build: () => ({
-        teamTake: `I'm already looking ahead to ${nextGame.opponentName}, and I like our chances. This team has the look of one that's going to keep this rolling.`,
-        detail: [`Say what you want, but I've seen enough to trust this team in a big spot. Circle it.`],
+        teamTake: `${nextGame.opponentName} is up next, and I already wanna know one thing: who's winning the line of scrimmage? That's the only matchup that tells me who really wins this one.`,
+        detail: [`Everything else is window dressing until somebody proves they can win in the trenches. That's the whole ballgame to me.`],
       }),
     },
     {
-      id: 'recruiting',
+      id: 'recruiting-trenches',
       applies: !!recruiting && recruiting.commits.length > 0,
       build: () => ({
-        teamTake: `It's not just the roster right NOW - it's what's coming. ${recruiting.commits.length} commit${recruiting.commits.length === 1 ? '' : 's'} in the fold and the staff is building something that lasts.`,
-        detail: [`Winning now AND recruiting well is how you turn a good year into a great program. This staff is doing both.`],
+        teamTake: `${recruiting.commits.length} commit${recruiting.commits.length === 1 ? '' : 's'} in the class, and I hope some of 'em are hogs up front, 'cause championships get built in the trenches, not on a highlight reel.`,
+        detail: [`Skill guys fill up a timeline. Linemen fill up a trophy case. I want to see both on this recruiting board.`],
       }),
     },
     {
-      id: 'streak-history',
-      applies: won && (game.result === 'W'),
-      build: () => ({
-        teamTake: `${teamName} ${game.score.us}-${game.score.opponent}. I've watched this program for years, and this is as good as this team has looked in a long time.`,
-        detail: [`Context matters. Wins like this one age well when you look back at a season in December.`],
-      }),
-    },
-    {
-      id: 'loss-faith',
+      id: 'loss-crow',
       applies: lost,
       build: () => ({
-        teamTake: `One rough Saturday doesn't define a season. ${teamName} is BUILDING something here, and anyone who's paying attention can see it. Trust the process.`,
-        detail: [`Every great team has a game like this. It's what happens NEXT that defines the season, and I like this group's response.`],
+        teamTake: `Gotta eat some crow tonight - I liked what I saw from this group up front coming in, and the tape said different. That's football, I'll own it.`,
+        detail: [`I'll always tell you the truth, even when it's on me. Get back in the weight room and let's see the response.`],
       }),
     },
   ];
@@ -358,106 +360,140 @@ function buildBigMo(seedBase, teamName, game, playerSpotlight, alsoNotable, next
   if (weeksHyped >= 3) {
     detailedSummary.push(
       lost
-        ? `Week ${weeksHyped} on the hype train and I'm not getting off over one game. Not now, not ever.`
-        : `Week ${weeksHyped} of me telling you this team is special. At what point do we stop calling it a hot take and start calling it a scouting report?`
+        ? `Week ${weeksHyped} of me talking trenches and I'm not switching up over one bad night up front. Grown man football takes time.`
+        : `Week ${weeksHyped} straight of this front winning its matchup. At some point that's not a hot streak, that's an identity (laughs).`
     );
   }
-  if (prev) detailedSummary.push(`And hey - last week I said "${prev.verdict}" I'm not backing off that one bit.`);
+  if (prev) detailedSummary.push(`And hey - last week I said "${prev.verdict}" I'm sticking with that.`);
 
   return { teamTake: chosen.teamTake, detailedSummary, weeksHyped };
 }
 
 // ============================ Paul Rosenbaum ==============================
-// Contrarian and cautious. Rotates through a different reason for doubt each
-// week - a close scare, a specific weakness, an unsustainable turnover rate,
-// the schedule, the opponent's own weakness stealing credit, or what's next.
+// The Elitist Gatekeeper / The Provocateur - "The Voice of the SEC." Judges
+// every result through a strict conference-supremacy lens: his own team's
+// SEC wins and the SEC's ranked teams generally get reverence (even through
+// a bad week), non-SEC ranked teams are presumed frauds until they beat
+// somebody real, and anything outside the Top 25 barely registers as worth
+// discussing. Smug, rarely concedes a point, and holds a running grudge
+// against whichever program he's most recently called a fraud.
 
-function buildPaulRosenbaum(seedBase, teamName, game, top25, nextGame, recruiting, prev) {
+function buildPaulRosenbaum(seedBase, teamName, team, game, top25, prev) {
+  const isSEC = team.conference === 'SEC';
+
   if (!game) {
     return {
-      teamTake: `No games, no data, no opinion from me yet. Ask again after they've actually played someone.`,
+      teamTake: `No games, no data, no opinion on ${teamName} specifically yet - though I can already tell you which conference's teams are being overrated in the preseason polls.`,
       detailedSummary: [],
-      concernThisWeek: false,
+      verdict: 'Ask me after they play someone.',
+      grudgeTeam: prev?.data?.grudgeTeam ?? null,
     };
   }
 
-  const eff = game.efficiency;
-  const opp = game.opponentEfficiency;
   const margin = Math.abs(game.score.margin);
   const won = game.result === 'W';
-  const concerns = won ? [...game.threePointTakeaway.bad] : [];
+  const oppEntry = top25.teams.find((t) => t.team.id === game.opponent.id) ?? null;
+  const oppRanked = !!oppEntry;
+  const oppSEC = oppEntry?.team.conference === 'SEC';
+  const secCount = top25.teams.filter((t) => t.team.conference === 'SEC').length;
 
+  // Each branch below is gated by a category of result (won vs. an unranked
+  // team, a fraud non-SEC ranked win, a loss, etc.) and those categories are
+  // mutually exclusive - the same category recurs constantly over a season
+  // (most weeks are a win over an unranked team), so a single fixed template
+  // per branch reads as repetitive fast. `pick()` rotates the phrasing
+  // within whichever branch fires, using a sub-seed so it still varies
+  // deterministically week to week even when the category doesn't change.
   const storylines = [
     {
-      id: 'close-call',
-      applies: won && margin <= 7,
+      id: 'cupcake-close',
+      applies: won && !oppRanked && margin <= 10,
       build: () => ({
-        teamTake: `${teamName} escaped with a ${game.score.us}-${game.score.opponent} win, but a game that close against this opponent should worry people more than it does.`,
-        detail: [`Close calls like this are exactly how good regular seasons turn into bad ones. Fix it now or get exposed later.`],
-        concern: true,
+        teamTake: pick(`${seedBase}-skeptic-cupcake-close`, [
+          `A ${margin}-point win over an unranked ${game.opponent.name ?? 'opponent'} isn't something to celebrate - it's a warning sign. Programs with real, dynasty-level aspirations put these games away by halftime.`,
+          `${margin} points is not the margin I'd expect against an unranked ${game.opponent.name ?? 'opponent'}. That kind of thing gets you beat the week it actually matters.`,
+          `Let the record show ${teamName} needed until the final whistle to shake an unranked opponent. That's not a badge of toughness, it's a red flag.`,
+        ]),
+        detail: [`Struggling to pull away from unranked competition is exactly the kind of thing that gets exposed the moment the schedule turns real.`],
+        verdict: 'Too close for comfort against nobody.',
       }),
     },
     {
-      id: 'specific-weakness',
-      applies: won && concerns.length > 0,
+      id: 'cupcake-blowout',
+      applies: won && !oppRanked && margin > 10,
       build: () => ({
-        teamTake: `Fine, ${teamName} won. But ${concerns[0].toLowerCase()} That's the kind of thing that catches up with you against real competition.`,
-        detail: concerns.length > 1 ? [concerns[1]] : [],
-        concern: true,
+        teamTake: pick(`${seedBase}-skeptic-cupcake-blowout`, [
+          `${teamName} took care of an opponent that had no business being competitive. That's what's supposed to happen - I'm not handing out credit for beating a team that was never going to win. Functionally irrelevant to anything that matters.`,
+          `A ${margin}-point win over an unranked opponent is the bare minimum, not a statement. Nobody's résumé gets built in games like this.`,
+          `${game.opponent.name ?? 'That opponent'} was never going to beat ${teamName}, so let's not pretend this told us anything we didn't already know.`,
+        ]),
+        detail: [`Beating teams you're supposed to beat isn't a résumé, it's a bare minimum. Check back when the schedule turns real.`],
+        verdict: 'Irrelevant. Ask me again after a real opponent.',
       }),
     },
     {
-      id: 'turnover-luck',
-      applies: won && eff.turnoverMargin >= 2,
+      id: 'fraud-exposed',
+      applies: won && oppRanked && !oppSEC,
       build: () => ({
-        teamTake: `A plus-${eff.turnoverMargin} turnover margin bailed this team out today. That's not a repeatable skill - turnover luck evens out, and when it does, this offense needs to be able to win without it.`,
-        detail: [`Nobody wants to hear "regression to the mean" after a win, but the numbers don't care about the scoreboard. Watch what happens the week that luck runs out.`],
-        concern: true,
+        teamTake: pick(`${seedBase}-skeptic-fraud`, [
+          `${teamName} just proved what I've been saying about ${game.opponent.name} all along - that ranking was fraudulent, and now everyone else gets to see it too.`,
+          `Another non-SEC ranking exposed. ${game.opponent.name} looked the part right up until they played somebody real.`,
+          `File ${game.opponent.name} under "frauds confirmed." That ranking was never going to survive contact with the SEC.`,
+        ]),
+        detail: [`Rankings built outside the SEC inflate fast and deflate faster the moment they play someone that hits back. This is exactly that.`],
+        verdict: 'Exposed for what they always were: a fraud.',
+        grudge: game.opponent.name,
       }),
     },
     {
-      id: 'opponent-weakness',
-      applies: won && !!opp && opp.yardsPerPlayProxy != null && opp.yardsPerPlayProxy <= 4.5,
+      id: 'sec-on-sec',
+      applies: won && oppRanked && oppSEC,
       build: () => ({
-        teamTake: `Let's be honest about who ${teamName} just beat: an offense averaging ${opp.yardsPerPlayProxy} yards per play. That's not a quality win, that's beating a team that couldn't move the ball on anybody.`,
-        detail: [`Résumé wins matter in the committee room. This one isn't going to move the needle no matter how good the final score looks.`],
-        concern: false,
+        teamTake: pick(`${seedBase}-skeptic-sec-on-sec`, [
+          `A ranked SEC-on-SEC win says more than anything else on the schedule this year. This is what the conference is built on - beating good teams, not padding a résumé against nobody.`,
+          `That's a real win against a real conference opponent. This is the difference between the SEC and everyone pretending to be the SEC.`,
+          `Beating a ranked SEC team is worth ten of whatever the rest of the country is calling a quality win this week.`,
+        ]),
+        detail: [`This is the difference between the SEC and everyone else: there's no easy week, and ${teamName} just proved it can handle one.`],
+        verdict: 'This is what the SEC is supposed to look like.',
       }),
     },
     {
-      id: 'schedule-doubt',
-      applies: won && concerns.length === 0,
+      id: 'sec-loss',
+      applies: !won && isSEC,
       build: () => ({
-        teamTake: `${teamName} took care of business, sure. Let's see it again against someone who can actually push back before we hand out any trophies.`,
-        detail: [`Beating this schedule doesn't tell us much. I'll believe it when I see it against a team that's actually good.`],
-        concern: false,
+        teamTake: pick(`${seedBase}-skeptic-sec-loss`, [
+          `This is an unmitigated disaster. ${teamName} represents the SEC, and losing ${game.score.opponent}-${game.score.us} like that is an embarrassment the program doesn't get to explain away.`,
+          `No spin on this one. ${teamName} lost ${game.score.opponent}-${game.score.us}, and a result like that is an embarrassment for a program that's supposed to be held to a higher standard.`,
+          `${teamName} ${game.score.opponent}-${game.score.us}. Say what you want about the circumstances - the SEC doesn't grade on a curve, and neither do I.`,
+        ]),
+        detail: [`I don't care what the excuse is. Programs with dynasty aspirations don't have weeks like this - and if they do, it says everything about where they actually are right now.`],
+        verdict: 'Unmitigated disaster. No excuses.',
       }),
     },
     {
-      id: 'trap-game',
-      applies: won && !!nextGame,
+      id: 'non-sec-loss',
+      applies: !won && !isSEC,
       build: () => ({
-        teamTake: `Before anybody gets too comfortable - ${nextGame.opponentName} is next, and this is exactly the kind of week a team like this lets its guard down.`,
-        detail: [`Trap games are how undefeated seasons die. I'll be watching how this team prepares this week more than what happened last week.`],
-        concern: false,
+        teamTake: pick(`${seedBase}-skeptic-non-sec-loss`, [
+          `Right on schedule. ${teamName} losing ${game.score.opponent}-${game.score.us} is exactly the ceiling I've been talking about outside the SEC - I'm not surprised, and neither should you be.`,
+          `${teamName} ${game.score.opponent}-${game.score.us}. This is what happens outside the SEC eventually. It's not complicated.`,
+        ]),
+        detail: [`This is what happens when a program without the infrastructure of a real conference runs into real competition. Some things don't change.`],
+        verdict: 'Right on schedule.',
       }),
     },
     {
-      id: 'recruiting-doubt',
-      applies: won && !!recruiting && recruiting.commits.length === 0,
+      id: 'national-picture',
+      applies: true,
       build: () => ({
-        teamTake: `They can win now, sure - but zero commitments on the trail this cycle is the kind of thing that catches up with a program in two or three years.`,
-        detail: [`Winning with the current roster papers over long-term problems. I'd want to see the recruiting picture improve before I fully buy in on this program's direction.`],
-        concern: false,
-      }),
-    },
-    {
-      id: 'loss',
-      applies: !won && game.result === 'L',
-      build: () => ({
-        teamTake: `I'm not going to pretend I'm surprised. ${teamName} dropped this one ${game.score.opponent}-${game.score.us}, and the warning signs were already there.`,
-        detail: [`This is exactly what I flagged before it happened. The question now is whether the coaching staff actually adjusts.`],
-        concern: true,
+        teamTake: pick(`${seedBase}-skeptic-national`, [
+          `Zoom out for a second: ${secCount} SEC teams in this week's Top 25. That's not conference bias talking, that's just where the depth actually is.`,
+          `While everyone argues about eye tests, the board keeps saying the same thing every week: ${secCount} SEC teams ranked, and it's not close.`,
+          `People love to call it SEC bias. I call it ${secCount} teams that would beat most of the rest of this Top 25 on a neutral field.`,
+        ]),
+        detail: [`The eye test and the actual results rarely disagree for long. This is one of those times.`],
+        verdict: `The board doesn't lie: ${secCount} SEC teams and counting.`,
       }),
     },
   ];
@@ -465,79 +501,83 @@ function buildPaulRosenbaum(seedBase, teamName, game, top25, nextGame, recruitin
   const chosen = pickStoryline(`${seedBase}-skeptic-storyline`, storylines).build();
   const detailedSummary = [...chosen.detail];
 
-  const prevRight = prev?.data?.rightCount ?? 0;
-  const prevTotal = prev?.data?.totalCount ?? 0;
-  const rightCount = prevRight + (chosen.concern ? 1 : 0);
-  const totalCount = prevTotal + 1;
-
-  if (totalCount >= 3) {
-    detailedSummary.push(`Scoreboard on my doubts this season: ${rightCount}-for-${totalCount}. I'm not just being difficult - I'm usually onto something.`);
+  const prevGrudge = prev?.data?.grudgeTeam ?? null;
+  const grudgeTeam = chosen.grudge ?? prevGrudge ?? null;
+  if (prevGrudge && chosen.grudge !== prevGrudge) {
+    detailedSummary.push(`As I've been saying about ${prevGrudge} for weeks now - some things don't change until someone forces the issue.`);
   }
-  if (prev) detailedSummary.push(`I raised concerns last week too ("${prev.verdict}") - some things don't change until someone forces the issue.`);
+  if (prev) detailedSummary.push(`I said last week: "${prev.verdict}" I'm not walking that back.`);
 
-  return { teamTake: chosen.teamTake, detailedSummary, rightCount, totalCount };
+  return { teamTake: chosen.teamTake, detailedSummary, verdict: chosen.verdict, grudgeTeam };
 }
 
 // ============================== Jordan Blake ===============================
-// National-picture, forward-looking. Rotates between the CFP/poll race, the
-// recruiting trail, next week's scouting report, and program trajectory.
+// The Enthusiastic Homer / The Player's Voice - a former Heisman winner who
+// brings the perspective of an elite athlete. Fiercely loyal to Michigan
+// and the Big Ten (handled at the weekly-recap level, since our franchise
+// team isn't Michigan), skeptical of Ohio State and Notre Dame, and
+// otherwise just loves a playmaker: skill players, speed, return men. Big,
+// booming laugh; loses good-naturedly and moves right on to the next thing.
 
-function buildJordanBlake(seedBase, teamName, teamSpotlight, game, playerSpotlight, top25, recruiting, nextGame, riser, prev) {
-  const record = teamSpotlight.team.record;
-  const streak = teamSpotlight.team.winLossStreak;
-  const trendingUp = record.wins >= record.losses;
-  const bowlLine = record.wins >= 6 ? `already bowl eligible at ${formatRecord(record)}` : `sitting at ${formatRecord(record)}`;
-  const streakLine = streak ? (streak > 0 ? ` on a ${streak}-game win streak` : ` looking to snap a ${Math.abs(streak)}-game skid`) : '';
+function buildJordanBlake(seedBase, teamName, game, playerSpotlight, alsoNotable, nextGame, recruiting, prev) {
+  if (!game) {
+    return {
+      teamTake: `Season hasn't even kicked off and I'm already looking for this team's next big-play guy (laughs). Somebody's about to have a moment.`,
+      detailedSummary: [`Can't talk speed and swagger off a schedule release - give me a Saturday first.`],
+      trendingUp: true,
+    };
+  }
+
+  const eff = game.efficiency;
+  const won = game.result === 'W';
 
   const storylines = [
     {
-      id: 'cfp-picture',
-      applies: !!riser,
-      build: () => ({
-        teamTake: `Keep an eye on the CFP picture - ${riser.team.name.display} jumped ${riser.movement} spots this week, and movement like that is exactly what shapes the committee's thinking come November.${
-          trendingUp ? ` ${teamName} needs to keep pace.` : ''
-        }`,
-        detail: [`${teamName} is ${bowlLine}${streakLine}. The bigger picture matters more than any single week this time of year.`],
-      }),
-    },
-    {
-      id: 'recruiting-trail',
-      applies: !!recruiting,
-      build: () => ({
-        teamTake:
-          recruiting.commits.length > 0
-            ? `While everyone's focused on Saturdays, the more important story might be on the trail: the 2027 class sits at No. ${recruiting.nationalClassRank ?? '—'} nationally with ${recruiting.commits.length} commit${recruiting.commits.length === 1 ? '' : 's'} already in the fold.`
-            : `Zero commitments doesn't mean zero progress - the class is still projected at No. ${recruiting.nationalClassRank ?? '—'} nationally, and the real work happens after the season.`,
-        detail: [`Programs that win on Saturday and recruit well on Wednesday are the ones that sustain success instead of peaking for one year.`],
-      }),
-    },
-    {
-      id: 'next-game',
-      applies: !!nextGame,
-      build: () => {
-        const rankedOpp = top25.teams.find((t) => t.team.id === nextGame.opponentId);
-        return {
-          teamTake: rankedOpp
-            ? `The scouting report for next week matters more than this week's box score: a ranked opponent (No. ${rankedOpp.rank} ${nextGame.opponentName}) is exactly the measuring-stick game that defines how this season gets remembered.`
-            : `Next up is ${nextGame.opponentName} - not a marquee matchup, but exactly the kind of game good teams are supposed to handle on the way to something bigger.`,
-          detail: [`${teamName} is ${bowlLine}${streakLine}. Every rep this week is preparation for what's actually at stake down the schedule.`],
-        };
-      },
-    },
-    {
-      id: 'player-spotlight',
+      id: 'star-player',
       applies: !!playerSpotlight.spotlight,
       build: () => ({
-        teamTake: `Don't lose sight of the individual storyline here: ${playerSpotlight.spotlight.name} put up ${headlineStatLine(playerSpotlight.spotlight)} - the kind of week that gets circled in postseason awards conversations if it keeps up.`,
-        detail: [`${teamName} is ${bowlLine}${streakLine}. Individual excellence and team success are tracking together right now, which is exactly what you want to see.`],
+        teamTake: `Can we talk about ${playerSpotlight.spotlight.name} for a second?! ${headlineStatLine(playerSpotlight.spotlight)} - that man is a straight-up PLAYMAKER, and I love watching guys who can change a game in one snap.`,
+        detail: [`That's the kind of speed and juice that gets a coordinator up at night trying to figure out how to stop it. Hahaha!`],
       }),
     },
     {
-      id: 'trajectory',
-      applies: true,
+      id: 'explosiveness',
+      applies: eff.yardsPerPlayProxy != null && eff.yardsPerPlayProxy >= 7,
       build: () => ({
-        teamTake: `Zoom out for a second: ${teamName} is ${bowlLine}${streakLine}. Not every fan base gets to say that at this point in the season, and it's worth appreciating in the moment.`,
-        detail: [`The bigger picture matters more than any single week this time of year - programs are built over months, not Saturdays.`],
+        teamTake: `${eff.yardsPerPlayProxy} yards a pop?! That's not an offense, that's track practice with a football (laughs). Speed kills, every single time.`,
+        detail: [`When an offense is hitting chunk plays like that, it's because somebody on the field is simply faster than everybody else. Gotta respect it.`],
+      }),
+    },
+    {
+      id: 'depth-playmakers',
+      applies: won && alsoNotable.length >= 2,
+      build: () => ({
+        teamTake: `It wasn't just one guy - ${alsoNotable.map((p) => p.name).join(', ')} all flashed this week too. That's not a team with a playmaker, that's a team FULL of them. Swagger for days.`,
+        detail: [`I love a team with more than one guy who can take it the distance. Makes the offense impossible to key on.`],
+      }),
+    },
+    {
+      id: 'lookahead',
+      applies: !!nextGame,
+      build: () => ({
+        teamTake: `${nextGame.opponentName} is next, and I already can't wait to see who steps up and makes the play everybody's gonna be talking about Monday morning.`,
+        detail: [`Every week is a new chance for a guy nobody's heard of to become a household name. That's why I love this sport.`],
+      }),
+    },
+    {
+      id: 'recruiting-speed',
+      applies: !!recruiting && recruiting.commits.length > 0,
+      build: () => ({
+        teamTake: `${recruiting.commits.length} commit${recruiting.commits.length === 1 ? '' : 's'} in the class - I hope at least one of 'em can fly, 'cause you can't ever have enough speed on a roster. Speed changes GAMES.`,
+        detail: [`Give me a track guy who can catch a football over just about anything else on a recruiting board. Hahaha, I'm serious!`],
+      }),
+    },
+    {
+      id: 'loss-laugh',
+      applies: !won,
+      build: () => ({
+        teamTake: `Rough one, not gonna sugarcoat it (laughs) - but I promise you there's a playmaker on this roster who's gonna have a big response game. I can feel it.`,
+        detail: [`One game doesn't erase the talent on this roster. Give it a week, the speed shows back up.`],
       }),
     },
   ];
@@ -545,26 +585,23 @@ function buildJordanBlake(seedBase, teamName, teamSpotlight, game, playerSpotlig
   const chosen = pickStoryline(`${seedBase}-insider-storyline`, storylines).build();
   const detailedSummary = [...chosen.detail];
 
+  const trendingUp = won;
   const prevTrajectory = prev?.data?.trajectoryStreak ?? 0;
   const trajectoryStreak = trendingUp ? (prevTrajectory > 0 ? prevTrajectory + 1 : 1) : prevTrajectory < 0 ? prevTrajectory - 1 : -1;
 
-  let teamTake = chosen.teamTake;
   if (trajectoryStreak >= 3) {
-    teamTake += ` This is the ${ordinal(trajectoryStreak)} straight week trending in the right direction - exactly the kind of sustained run committees start to notice.`;
+    detailedSummary.push(`That's ${trajectoryStreak} straight weeks of pure swagger. This team is FUN right now, hahaha!`);
   } else if (trajectoryStreak <= -3) {
-    detailedSummary.push(`${Math.abs(trajectoryStreak)} straight weeks trending the wrong way is no longer a rough patch - it's the story of the season unless something changes.`);
+    detailedSummary.push(`Rough stretch, ${Math.abs(trajectoryStreak)} weeks now, but I'm not betting against this much talent for long (laughs).`);
   }
-  if (prev) {
-    detailedSummary.push(`Following up on last week: "${prev.verdict}" ${trendingUp ? 'That trajectory is holding.' : "That's worth revisiting given this week's result."}`);
-  }
+  if (prev) detailedSummary.push(`Last week I said "${prev.verdict}" - still feeling good about that one.`);
 
-  return { teamTake, detailedSummary, trajectoryStreak, trendingUp };
+  return { teamTake: chosen.teamTake, detailedSummary, trajectoryStreak };
 }
 
 export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame }, previousPundits) {
   const seedBase = teamSpotlight.snapshotId;
   const teamName = teamSpotlight.team.name.display;
-  const riser = biggestRiser(top25);
   const faller = biggestFaller(top25);
   const noNCTitle = top25.teams[0] ?? null;
   const game = teamSpotlight.game;
@@ -576,22 +613,22 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
     const prev = findPrevious(previousPundits, 'analyst');
     const weekRecapOptions = noNCTitle
       ? [
-          `${noNCTitle.team.name.display} still sits atop the board at ${formatRecord(noNCTitle.team.record)}, and the efficiency numbers back it up.`,
-          `Nothing subjective about it - ${noNCTitle.team.name.display} is No. 1 and the tape supports the ranking.`,
-          `Strip away the vibes and ${noNCTitle.team.name.display} still grades out as the most complete team in the country.`,
+          `${noNCTitle.team.name.display} still sits atop the board at ${formatRecord(noNCTitle.team.record)}, and the tape backs up the ranking - no illusions, just execution.`,
+          `Strip away the pageantry and ${noNCTitle.team.name.display} still grades out as the most complete team in the country on film.`,
+          `No regional lens needed here: ${noNCTitle.team.name.display} at No. 1 is exactly what the eye test says it should be.`,
         ]
-      : ['No poll data to work with yet this week - too early to draw conclusions from rankings alone.'];
+      : ['No poll data to work with yet this week - too early to let rankings do the talking before the tape does.'];
     const weekRecap = pick(`${seedBase}-analyst-recap`, weekRecapOptions);
 
     const result = buildKirkFowler(seedBase, teamName, game, prev);
     takes.push({
       id: 'analyst',
       name: 'Kirk Fowler',
-      role: "Numbers Don't Lie",
+      role: 'The Eye Test',
       colors: { primary: '#2b6cb0', secondary: '#e8f1fb' },
       weekRecap,
       teamTake: result.teamTake,
-      verdict: game ? `Efficiency grade: ${result.grade}` : 'Grade: incomplete',
+      verdict: game ? `Film grade: ${result.grade}` : 'Film grade: incomplete',
       detailedSummary: result.detailedSummary,
       memory: memoryLine(prev, prev ? 'see above for how this week compares' : null),
       data: { grade: result.grade, streak: result.streak ?? prev?.data?.streak ?? 0 },
@@ -602,9 +639,9 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
   {
     const prev = findPrevious(previousPundits, 'homer');
     const weekRecapOptions = [
-      `Rankings are cute, but every fanbase in the country is watching what ${teamName} is building.`,
-      `Forget the polls for a second - ${teamName} is the most fun team to watch right now, full stop.`,
-      `I don't do "wait and see." I do "I called it," and I called this.`,
+      `I don't care what the polls say, I care who's winning up front - that's the only ranking that matters to me.`,
+      `Rankings are for people who don't watch the trenches. I watch the trenches.`,
+      `Forget the eye candy - tell me who's setting the edge and I'll tell you who's really good this year.`,
     ];
     const weekRecap = pick(`${seedBase}-homer-recap`, weekRecapOptions);
 
@@ -612,11 +649,11 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
     takes.push({
       id: 'homer',
       name: 'Marcus "Big Mo" Odom',
-      role: 'Believe The Hype',
+      role: 'Grown Man Football',
       colors: { primary: '#c05621', secondary: '#fdf1e7' },
       weekRecap,
       teamTake: result.teamTake,
-      verdict: game?.result === 'L' ? 'Still riding with this team - no notes.' : 'This team is for real. Circle it.',
+      verdict: game?.result === 'L' ? "Eating crow, but I'm not off this team." : 'Won it in the trenches. That\'s real.',
       detailedSummary: result.detailedSummary,
       memory: memoryLine(prev, null),
       data: { weeksHyped: result.weeksHyped ?? prev?.data?.weeksHyped ?? 0 },
@@ -626,49 +663,76 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
   // --- Paul Rosenbaum ---
   {
     const prev = findPrevious(previousPundits, 'skeptic');
+    const fallerIsSEC = faller?.team.conference === 'SEC';
+    const topIsSEC = noNCTitle?.team.conference === 'SEC';
     const weekRecapOptions = faller
-      ? [
-          `${faller.team.name.display} fell ${Math.abs(faller.movement ?? 0)} spots this week - I said all along that ranking was too generous.`,
-          `Rankings this early are mostly vibes. Case in point: ${faller.team.name.display} sliding after one bad week.`,
-        ]
-      : [`It's early. Nobody's proven anything yet, and I'm not ready to crown anybody off two or three games.`];
+      ? fallerIsSEC
+        ? [
+            `Don't read too much into ${faller.team.name.display} dropping ${Math.abs(faller.movement ?? 0)} spots - the SEC doesn't need to explain itself over one week.`,
+            `Even the SEC's worst week beats most conferences' best. ${faller.team.name.display} slipping a few spots means nothing.`,
+          ]
+        : [
+            `${faller.team.name.display} falling ${Math.abs(faller.movement ?? 0)} spots is exactly what happens when a non-SEC "contender" finally plays somebody.`,
+            `Rankings this early are mostly vibes outside the SEC. Case in point: ${faller.team.name.display} sliding after one bad week.`,
+          ]
+      : noNCTitle
+        ? topIsSEC
+          ? [
+              `${noNCTitle.team.name.display} sitting at No. 1 is the natural order of things. The SEC runs through teams like this - everyone else is auditioning for second place.`,
+              `Nothing subjective about it - ${noNCTitle.team.name.display} at the top is the standard, not an upset waiting to happen.`,
+            ]
+          : [
+              `${noNCTitle.team.name.display} at No. 1 outside the SEC? Cute. Let's revisit that ranking after they actually play somebody.`,
+              `Enjoy it while it lasts, ${noNCTitle.team.name.display} - non-SEC No. 1s have a shelf life, and it's usually short.`,
+            ]
+        : [`It's early. Most of these rankings will look embarrassing by November, especially outside the SEC.`];
     const weekRecap = pick(`${seedBase}-skeptic-recap`, weekRecapOptions);
 
-    const result = buildPaulRosenbaum(seedBase, teamName, game, top25, nextGame, recruiting, prev);
+    const result = buildPaulRosenbaum(seedBase, teamName, teamSpotlight.team, game, top25, prev);
     takes.push({
       id: 'skeptic',
       name: 'Paul Rosenbaum',
-      role: 'Prove It',
+      role: 'The Voice of the SEC',
       colors: { primary: '#742a2a', secondary: '#fbeaea' },
       weekRecap,
       teamTake: result.teamTake,
-      verdict: 'I need to see more before I buy in.',
+      verdict: result.verdict,
       detailedSummary: result.detailedSummary,
       memory: memoryLine(prev, null),
-      data: { rightCount: result.rightCount ?? prev?.data?.rightCount ?? 0, totalCount: result.totalCount ?? prev?.data?.totalCount ?? 0 },
+      data: { grudgeTeam: result.grudgeTeam ?? prev?.data?.grudgeTeam ?? null },
     });
   }
 
   // --- Jordan Blake ---
   {
     const prev = findPrevious(previousPundits, 'insider');
-    const weekRecapOptions = riser
+    const michigan = top25.teams.find((t) => t.team.name.display === 'Michigan');
+    const rival = top25.teams.find((t) => t.team.name.display === 'Ohio State' || t.team.name.display === 'Notre Dame');
+    const weekRecapOptions = michigan
       ? [
-          `Keep an eye on the CFP picture - ${riser.team.name.display} jumped ${riser.movement} spots and is squarely in the conversation now.`,
-          `The committee's eyes are on movement like ${riser.team.name.display}'s ${riser.movement}-spot climb this week.`,
+          `Michigan sitting at No. ${michigan.rank} and I'm not even a little surprised (laughs). Told y'all about this team.`,
+          `The maize and blue are right there at No. ${michigan.rank}. Big Ten swagger, baby!`,
         ]
-      : [`Too early for CFP math, but the contenders are starting to separate from the pack.`];
+      : rival && (rival.movement ?? 0) < 0
+        ? [
+            `${rival.team.name.display} slipping this week? Shocking. Absolutely shocking (laughs). Called it.`,
+            `I don't want to say I told you so about ${rival.team.name.display}... actually, I do want to say that. I told you so!`,
+          ]
+        : [
+            `Forget the polls for a second - somewhere out there is a playmaker nobody's talking about yet, and I can't wait to find him.`,
+            `Give me speed, give me swagger, give me a guy who can take it to the house - that's what I'm watching for every single week.`,
+          ];
     const weekRecap = pick(`${seedBase}-insider-recap`, weekRecapOptions);
 
-    const result = buildJordanBlake(seedBase, teamName, teamSpotlight, game, playerSpotlight, top25, recruiting, nextGame, riser, prev);
+    const result = buildJordanBlake(seedBase, teamName, game, playerSpotlight, playerSpotlight.alsoNotable ?? [], nextGame, recruiting, prev);
     takes.push({
       id: 'insider',
       name: 'Jordan Blake',
-      role: 'The Big Picture',
+      role: 'Speed & Swagger',
       colors: { primary: '#2f855a', secondary: '#e9f7ef' },
       weekRecap,
       teamTake: result.teamTake,
-      verdict: `Program trajectory: ${result.trendingUp ? 'trending up' : 'one to watch'}.`,
+      verdict: game?.result === 'W' ? 'Certified playmaker performance. Circle it.' : 'Give it a week - the speed shows back up.',
       detailedSummary: result.detailedSummary,
       memory: memoryLine(prev, null),
       data: { trajectoryStreak: result.trajectoryStreak },

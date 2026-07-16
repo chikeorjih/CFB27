@@ -1,0 +1,35 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+// Layouts don't re-render on navigation, so the active-tab check needs a
+// client-side pathname read (per Next's own guidance for active nav links
+// inside a layout) rather than being derived from a server-side prop.
+export function SectionTabs({ snapshotId }: { snapshotId: string }) {
+  const pathname = usePathname();
+  const isGameday = pathname?.endsWith("/gameday") ?? false;
+
+  const tabs = [
+    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday },
+    { label: "Gameday", href: `/week/${snapshotId}/gameday`, active: isGameday },
+  ];
+
+  return (
+    <nav className="border-b border-border bg-surface/70 backdrop-blur-sm">
+      <div className="flex w-full gap-1 px-6 lg:px-10">
+        {tabs.map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className={`border-b-2 px-4 py-2.5 font-stat text-xs font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40 ${
+              tab.active ? "border-foreground text-foreground" : "border-transparent text-muted hover:text-foreground"
+            }`}
+          >
+            {tab.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}

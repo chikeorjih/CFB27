@@ -174,6 +174,8 @@ function computeEfficiency(stats) {
     sacksFor: s.SACKS ?? null,
     sacksAllowed: s.SACKSALLOWED ?? null,
     totalYards: s.TOTALYARDS ?? null,
+    passingYards: s.OFFPASSYARDS ?? null,
+    rushingYards: s.OFFRUSHYARDS ?? null,
     penaltyYards: s.PENALTYYARDS ?? null,
     penalties: s.PENALTIES ?? null,
     yardsPerPlayProxy: plays > 0 ? Number(((s.OFFYARDS ?? 0) / plays).toFixed(2)) : null,
@@ -270,6 +272,56 @@ function buildTeamSpotlight(snap, teamsById, conferenceByTeamId) {
   };
 }
 
+function base(p) {
+  return { playerId: p.playerId, name: p.name, position: p.position };
+}
+
+// Every category table on the box score's back face is derived from the
+// same weekly performers list the player spotlight already computes - no
+// separate parse needed, just a different slice/sort per stat category,
+// with the specific numeric fields that category's table needs as columns.
+function buildPlayerBoxScore(performers) {
+  const offense = performers.filter((p) => p.statType === 'GameOffensiveStats');
+  const defense = performers.filter((p) => p.statType === 'GameDefensiveStats');
+
+  const passing = offense
+    .filter((p) => (p.stats.PASSATTEMPTS ?? 0) > 0)
+    .sort((a, b) => (b.stats.PASSYARDS ?? 0) - (a.stats.PASSYARDS ?? 0))
+    .slice(0, 2)
+    .map((p) => ({ ...base(p), comp: p.stats.PASSCOMPLETED ?? 0, att: p.stats.PASSATTEMPTS ?? 0, yards: p.stats.PASSYARDS ?? 0, tds: p.stats.PASSTDS ?? 0, ints: p.stats.PASSINTS ?? 0 }));
+
+  const rushing = offense
+    .filter((p) => (p.stats.RUSHATTEMPTS ?? 0) > 0)
+    .sort((a, b) => (b.stats.RUSHYARDS ?? 0) - (a.stats.RUSHYARDS ?? 0))
+    .slice(0, 4)
+    .map((p) => ({ ...base(p), carries: p.stats.RUSHATTEMPTS ?? 0, yards: p.stats.RUSHYARDS ?? 0, tds: p.stats.RUSHTDS ?? 0 }));
+
+  const receiving = offense
+    .filter((p) => (p.stats.RECEIVECATCHES ?? 0) > 0)
+    .sort((a, b) => (b.stats.RECEIVEYARDS ?? 0) - (a.stats.RECEIVEYARDS ?? 0))
+    .slice(0, 4)
+    .map((p) => ({ ...base(p), catches: p.stats.RECEIVECATCHES ?? 0, yards: p.stats.RECEIVEYARDS ?? 0, tds: p.stats.RECEIVETDS ?? 0 }));
+
+  const turnovers = defense
+    .filter((p) => (p.stats.DSECINTS ?? 0) > 0 || (p.stats.DLINEFUMBLERECOVERIES ?? 0) > 0)
+    .sort((a, b) => (b.stats.DSECINTS ?? 0) + (b.stats.DLINEFUMBLERECOVERIES ?? 0) - ((a.stats.DSECINTS ?? 0) + (a.stats.DLINEFUMBLERECOVERIES ?? 0)))
+    .slice(0, 4)
+    .map((p) => ({ ...base(p), ints: p.stats.DSECINTS ?? 0, intYards: p.stats.DSECINTRETURNYARDS ?? 0, fumbleRec: p.stats.DLINEFUMBLERECOVERIES ?? 0 }));
+
+  const defenseTop = defense
+    .filter((p) => (p.stats.DEFTACKLES ?? 0) + (p.stats.ASSDEFTACKLES ?? 0) > 0)
+    .sort((a, b) => (b.stats.DEFTACKLES ?? 0) + (b.stats.ASSDEFTACKLES ?? 0) - ((a.stats.DEFTACKLES ?? 0) + (a.stats.ASSDEFTACKLES ?? 0)))
+    .slice(0, 4)
+    .map((p) => ({
+      ...base(p),
+      tackles: (p.stats.DEFTACKLES ?? 0) + (p.stats.ASSDEFTACKLES ?? 0),
+      tfl: p.stats.DEFTACKLESFORLOSS ?? 0,
+      sacks: (p.stats.DLINESACKS ?? 0) + (p.stats.DLINEHALFSACK ?? 0) * 0.5,
+    }));
+
+  return { passing, rushing, receiving, turnovers, defense: defenseTop };
+}
+
 function buildPlayerSpotlight(snap) {
   const game = findLatestPublishedGame(snap.SeasonGame, snap.meta.userTeamId);
   if (!game) return { week: null, spotlight: null, alsoNotable: [], note: 'No published games yet this season.' };
@@ -299,6 +351,7 @@ function buildPlayerSpotlight(snap) {
     week,
     spotlight: performers[0] ?? null,
     alsoNotable: performers.slice(1, 4),
+    boxScore: buildPlayerBoxScore(performers),
   };
 }
 

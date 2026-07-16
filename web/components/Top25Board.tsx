@@ -25,7 +25,7 @@ function MovementBadge({ movement }: { movement: number | null }) {
 
 export function Top25Board({ data }: { data: Top25Data }) {
   return (
-    <section className="rounded-xl border border-border bg-surface">
+    <section className="border border-border bg-surface">
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
         <h2 className="font-headline text-xl font-semibold">Top 25</h2>
         <span className="eyebrow text-[11px] text-muted">{POLL_LABEL[data.poll]}</span>

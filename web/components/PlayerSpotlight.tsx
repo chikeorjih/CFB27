@@ -6,7 +6,7 @@ function RatingBadge({ rating }: { rating: number | null }) {
   const color = rating >= 90 ? "var(--color-good)" : rating >= 70 ? "var(--color-info)" : "var(--color-muted)";
   return (
     <div
-      className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg font-stat"
+      className="flex h-14 w-14 shrink-0 flex-col items-center justify-center font-stat"
       style={{ background: `${color}1a`, border: `1.5px solid ${color}` }}
     >
       <span className="text-xl font-bold leading-none" style={{ color }}>
@@ -32,7 +32,7 @@ function NotableRow({ player }: { player: PlayerStatLine }) {
 export function PlayerSpotlight({ data }: { data: PlayerSpotlightData }) {
   if (!data.spotlight) {
     return (
-      <section className="rounded-xl border border-border bg-surface p-8 text-center">
+      <section className="border border-border bg-surface p-8 text-center">
         <p className="eyebrow text-muted">Player Spotlight</p>
         <p className="mt-2 text-muted">{data.note ?? "No standout performance to show yet."}</p>
       </section>
@@ -42,7 +42,7 @@ export function PlayerSpotlight({ data }: { data: PlayerSpotlightData }) {
   const { spotlight, alsoNotable } = data;
 
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-surface">
+    <section className="overflow-hidden border border-border bg-surface">
       <div className="p-6 sm:p-8">
         <span className="eyebrow text-[11px] text-muted">Player Spotlight · Week {(data.week ?? 0) + 1}</span>
 

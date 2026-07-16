@@ -31,7 +31,7 @@ body {
 }
 
 .font-headline {
-  font-family: var(--font-headline), Georgia, serif;
+  font-family: var(--font-headline), system-ui, sans-serif;
 }
 
 .font-stat {

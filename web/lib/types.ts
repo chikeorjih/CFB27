@@ -58,6 +58,8 @@ export interface EfficiencyBlock {
   sacksFor: number | null;
   sacksAllowed: number | null;
   totalYards: number | null;
+  passingYards: number | null;
+  rushingYards: number | null;
   penaltyYards: number | null;
   penalties: number | null;
   yardsPerPlayProxy: number | null;
@@ -100,6 +102,52 @@ export interface PlayerStatLine {
   stats: Record<string, number>;
 }
 
+interface BoxScorePlayerBase {
+  playerId: number;
+  name: string;
+  position: string;
+}
+
+export interface PassingLine extends BoxScorePlayerBase {
+  comp: number;
+  att: number;
+  yards: number;
+  tds: number;
+  ints: number;
+}
+
+export interface RushingLine extends BoxScorePlayerBase {
+  carries: number;
+  yards: number;
+  tds: number;
+}
+
+export interface ReceivingLine extends BoxScorePlayerBase {
+  catches: number;
+  yards: number;
+  tds: number;
+}
+
+export interface TurnoverLine extends BoxScorePlayerBase {
+  ints: number;
+  intYards: number;
+  fumbleRec: number;
+}
+
+export interface DefenseLine extends BoxScorePlayerBase {
+  tackles: number;
+  tfl: number;
+  sacks: number;
+}
+
+export interface PlayerBoxScoreBreakdown {
+  passing: PassingLine[];
+  rushing: RushingLine[];
+  receiving: ReceivingLine[];
+  turnovers: TurnoverLine[];
+  defense: DefenseLine[];
+}
+
 export interface PlayerSpotlightData {
   generatedAt: string;
   snapshotId: string;
@@ -107,6 +155,7 @@ export interface PlayerSpotlightData {
   week: number | null;
   spotlight: PlayerStatLine | null;
   alsoNotable: PlayerStatLine[];
+  boxScore?: PlayerBoxScoreBreakdown;
   note?: string;
 }
 

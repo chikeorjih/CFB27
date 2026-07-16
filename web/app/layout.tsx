@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
-import { Fraunces, Inter, Barlow_Condensed } from "next/font/google";
+import { Graduate, Open_Sans, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
+const graduate = Graduate({
   variable: "--font-headline",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "900"],
-  style: ["normal", "italic"],
+  weight: "400",
+  style: ["normal"],
 });
 
-const inter = Inter({
+const openSans = Open_Sans({
   variable: "--font-body",
   subsets: ["latin"],
 });
@@ -33,7 +33,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${inter.variable} ${barlow.variable} h-full antialiased`}
+      className={`${graduate.variable} ${openSans.variable} ${barlow.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
