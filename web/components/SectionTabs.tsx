@@ -9,10 +9,12 @@ import { usePathname } from "next/navigation";
 export function SectionTabs({ snapshotId }: { snapshotId: string }) {
   const pathname = usePathname();
   const isGameday = pathname?.endsWith("/gameday") ?? false;
+  const isPreview = pathname?.endsWith("/gameday-preview") ?? false;
 
   const tabs = [
-    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday },
-    { label: "Gameday", href: `/week/${snapshotId}/gameday`, active: isGameday },
+    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview },
+    { label: "Gameday Final", href: `/week/${snapshotId}/gameday`, active: isGameday },
+    { label: "Gameday Preview", href: `/week/${snapshotId}/gameday-preview`, active: isPreview },
   ];
 
   return (

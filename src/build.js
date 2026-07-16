@@ -378,8 +378,8 @@ function buildTop25Ticker(weeklyGames, top25) {
   return weeklyGames
     .filter((g) => rankByTeamId.has(g.winner.id) || rankByTeamId.has(g.loser.id))
     .map((g) => ({
-      winner: { name: g.winner.name.display, short: g.winner.name.short, colors: g.winner.colors, rank: rankByTeamId.get(g.winner.id) ?? null },
-      loser: { name: g.loser.name.display, short: g.loser.name.short, colors: g.loser.colors, rank: rankByTeamId.get(g.loser.id) ?? null },
+      winner: { id: g.winner.id, isUserTeam: g.winner.isUserTeam, name: g.winner.name.display, short: g.winner.name.short, colors: g.winner.colors, rank: rankByTeamId.get(g.winner.id) ?? null },
+      loser: { id: g.loser.id, isUserTeam: g.loser.isUserTeam, name: g.loser.name.display, short: g.loser.name.short, colors: g.loser.colors, rank: rankByTeamId.get(g.loser.id) ?? null },
       winnerScore: g.winnerScore,
       loserScore: g.loserScore,
     }))

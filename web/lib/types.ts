@@ -238,6 +238,8 @@ export interface HelmetSticker {
 }
 
 export interface Top25TickerTeam {
+  id: number;
+  isUserTeam: boolean;
   name: string;
   short: string;
   colors: TeamColors;
