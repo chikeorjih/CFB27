@@ -50,3 +50,21 @@ body {
 .text-balance {
   text-wrap: balance;
 }
+
+/* Score ticker: content is rendered twice back-to-back and this shifts by
+   exactly one copy's width (-50%), so the loop point is invisible - no jump,
+   no reset. Duration is set per-instance via inline style. */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation-name: marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}

@@ -367,6 +367,25 @@ function buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, week) {
   return results;
 }
 
+// The subset of this week's games that involve at least one Top 25 team,
+// for the scrolling score ticker on the Gameday page - reuses the same
+// league-wide weeklyGames list the Helmet Stickers feature draws from, just
+// filtered/annotated with each side's rank (null if that side isn't ranked).
+// Sorted by the better-ranked team first so the ticker reads top-down like a
+// real score bug.
+function buildTop25Ticker(weeklyGames, top25) {
+  const rankByTeamId = new Map(top25.teams.map((t) => [t.team.id, t.rank]));
+  return weeklyGames
+    .filter((g) => rankByTeamId.has(g.winner.id) || rankByTeamId.has(g.loser.id))
+    .map((g) => ({
+      winner: { name: g.winner.name.display, short: g.winner.name.short, colors: g.winner.colors, rank: rankByTeamId.get(g.winner.id) ?? null },
+      loser: { name: g.loser.name.display, short: g.loser.name.short, colors: g.loser.colors, rank: rankByTeamId.get(g.loser.id) ?? null },
+      winnerScore: g.winnerScore,
+      loserScore: g.loserScore,
+    }))
+    .sort((a, b) => (a.winner.rank ?? a.loser.rank ?? 99) - (b.winner.rank ?? b.loser.rank ?? 99));
+}
+
 function buildPlayerSpotlight(snap) {
   const game = findLatestPublishedGame(snap.SeasonGame, snap.meta.userTeamId);
   if (!game) return { week: null, spotlight: null, alsoNotable: [], note: 'No published games yet this season.' };
@@ -478,7 +497,8 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
   // the segment pool and the LLM-backed-generator extension point).
   const weeklyGames = buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, teamSpotlight.week);
   const recapShow = buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, weeklyGames });
-  await writeJson(path.join(weekOutDir, 'recap-show.json'), { generatedAt, snapshotId: meta.snapshotId, ...recapShow });
+  const top25Ticker = buildTop25Ticker(weeklyGames, top25);
+  await writeJson(path.join(weekOutDir, 'recap-show.json'), { generatedAt, snapshotId: meta.snapshotId, ...recapShow, top25Ticker });
 
   // The snapshot's own meta.week is "CurrentWeek" from the save (can be
   // mid-week, ahead of the last completed game). The team-spotlight's game

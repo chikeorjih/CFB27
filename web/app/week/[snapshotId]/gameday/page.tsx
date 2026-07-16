@@ -4,7 +4,7 @@ import { getStudioImage } from "@/lib/studioImage";
 import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
 import { Reveal } from "@/components/Reveal";
 import { TeamBadge } from "@/components/TeamBadge";
-import type { HelmetSticker, RecapShowLine } from "@/lib/types";
+import type { HelmetSticker, RecapShowLine, Top25TickerGame } from "@/lib/types";
 
 const PUNDIT_COLORS: Record<string, string> = {
   analyst: "#2b6cb0",
@@ -84,6 +84,46 @@ function HelmetStickerCard({ sticker }: { sticker: HelmetSticker }) {
   );
 }
 
+function TickerScore({ game }: { game: Top25TickerGame }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2 px-5 py-3">
+      {game.winner.rank && <span className="font-stat text-[11px] font-bold text-white/50">#{game.winner.rank}</span>}
+      <TeamBadge short={game.winner.short} display={game.winner.name} colors={game.winner.colors} size="sm" />
+      <span className="font-stat text-sm font-bold text-white">{game.winner.short}</span>
+      <span className="font-stat text-sm font-bold text-white">{game.winnerScore}</span>
+      <span className="text-white/30">-</span>
+      <span className="font-stat text-sm text-white/60">{game.loserScore}</span>
+      <span className="font-stat text-sm text-white/60">{game.loser.short}</span>
+      <TeamBadge short={game.loser.short} display={game.loser.name} colors={game.loser.colors} size="sm" />
+      {game.loser.rank && <span className="font-stat text-[11px] font-bold text-white/40">#{game.loser.rank}</span>}
+      <span className="ml-3 text-white/20">|</span>
+    </div>
+  );
+}
+
+// Right-to-left scrolling score bar - the games list is rendered twice
+// back-to-back and the animation shifts it by exactly one copy's width, so
+// it loops seamlessly. Speed scales with how many games there are to show,
+// so a light week and a loaded Top 25 slate both scroll at roughly the same
+// per-game pace instead of one flying by and the other crawling.
+function Top25Ticker({ games }: { games: Top25TickerGame[] }) {
+  if (!games.length) return null;
+  const duration = Math.max(40, games.length * 4);
+
+  return (
+    <div className="flex border border-white/15 bg-black">
+      <p className="eyebrow flex shrink-0 items-center border-r border-white/15 bg-surface-raised px-4 text-[10px] text-white/70">Top 25 Scoreboard</p>
+      <div className="group flex-1 overflow-hidden">
+        <div className="flex h-full w-max animate-marquee items-center group-hover:[animation-play-state:paused]" style={{ animationDuration: `${duration}s` }}>
+          {[...games, ...games].map((game, i) => (
+            <TickerScore key={i} game={game} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default async function GamedayPage({ params }: { params: Promise<{ snapshotId: string }> }) {
   const { snapshotId } = await params;
   const manifest = await getManifest();
@@ -94,59 +134,65 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
   const studioImage = getStudioImage(weekNumber);
 
   return (
-    <div className="w-full px-6 pt-6 lg:px-10">
-      {/* Same one-container, 60%/40% pattern as the Recap page - the left
-          column carries a studio hero photo as its background with the
-          script pinned to a scrollable strip along the bottom third; the
-          right column is reserved for the Helmet Stickers feature. */}
-      <section className="border border-white/15 shadow-2xl shadow-black/50">
-        <div className="grid grid-cols-1 items-start lg:grid-cols-[3fr_2fr] lg:divide-x lg:divide-border">
-          <Reveal className="min-w-0">
-            <div className="relative flex h-[42rem] flex-col overflow-hidden">
-              <Image src={studioImage} alt="" fill priority className="object-cover object-[50%_30%]" sizes="(min-width: 1024px) 60vw, 100vw" />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/85" />
+    <>
+      <div className="w-full px-6 pt-6 lg:px-10">
+        {/* Same one-container, 60%/40% pattern as the Recap page - the left
+            column carries a studio hero photo as its background with the
+            script pinned to a scrollable strip along the bottom third; the
+            right column is reserved for the Helmet Stickers feature. */}
+        <section className="border border-white/15 shadow-2xl shadow-black/50">
+          <div className="grid grid-cols-1 items-start lg:grid-cols-[3fr_2fr] lg:divide-x lg:divide-border">
+            <Reveal className="min-w-0">
+              <div className="relative flex h-[42rem] flex-col overflow-hidden">
+                <Image src={studioImage} alt="" fill priority className="object-cover object-[50%_30%]" sizes="(min-width: 1024px) 60vw, 100vw" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/85" />
 
-              <div className="relative z-10 p-6">
-                <p className="eyebrow text-[11px] text-white/70">Gameday</p>
-                <h1 className="font-headline mt-1 text-3xl font-semibold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">{show.title}</h1>
-              </div>
+                <div className="relative z-10 p-6">
+                  <p className="eyebrow text-[11px] text-white/70">Gameday</p>
+                  <h1 className="font-headline mt-1 text-3xl font-semibold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">{show.title}</h1>
+                </div>
 
-              {/* Script strip - fixed at ~33% of the column's height,
-                  scrolling internally rather than growing the card. */}
-              <div className="relative z-10 mt-auto h-[33%] overflow-y-auto border-t border-white/10 bg-surface p-5">
-                <div className="space-y-5">
-                  {show.segments.map((segment) => (
-                    <div key={segment.id}>
-                      <p className="eyebrow mb-2 text-[10px] text-white/50">{segment.heading}</p>
-                      <div className="space-y-3">
-                        {segment.lines.map((line, i) => (
-                          <ScriptLine key={i} line={line} />
-                        ))}
+                {/* Script strip - fixed at ~33% of the column's height,
+                    scrolling internally rather than growing the card. */}
+                <div className="relative z-10 mt-auto h-[33%] overflow-y-auto border-t border-white/10 bg-surface p-5">
+                  <div className="space-y-5">
+                    {show.segments.map((segment) => (
+                      <div key={segment.id}>
+                        <p className="eyebrow mb-2 text-[10px] text-white/50">{segment.heading}</p>
+                        <div className="space-y-3">
+                          {segment.lines.map((line, i) => (
+                            <ScriptLine key={i} line={line} />
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          </Reveal>
+            </Reveal>
 
-          <Reveal delay={0.15} className="min-w-0">
-            <div className="flex h-[42rem] flex-col bg-surface p-6">
-              <p className="eyebrow text-white/50">Crew Picks of the Week</p>
-              <h2 className="font-headline mt-1 text-2xl font-semibold text-white">Helmet Stickers</h2>
-              {show.helmetStickers.length > 0 ? (
-                <div className="mt-5 grid flex-1 grid-cols-2 gap-3 overflow-y-auto">
-                  {show.helmetStickers.map((sticker, i) => (
-                    <HelmetStickerCard key={i} sticker={sticker} />
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-4 text-muted">No games around the country yet this week - the crew&apos;s picks return once there&apos;s tape to break down.</p>
-              )}
-            </div>
-          </Reveal>
+            <Reveal delay={0.15} className="min-w-0">
+              <div className="flex h-[42rem] flex-col bg-surface p-6">
+                <p className="eyebrow text-white/50">Crew Picks of the Week</p>
+                <h2 className="font-headline mt-1 text-2xl font-semibold text-white">Helmet Stickers</h2>
+                {show.helmetStickers.length > 0 ? (
+                  <div className="mt-5 grid flex-1 grid-cols-2 gap-3 overflow-y-auto">
+                    {show.helmetStickers.map((sticker, i) => (
+                      <HelmetStickerCard key={i} sticker={sticker} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-4 text-muted">No games around the country yet this week - the crew&apos;s picks return once there&apos;s tape to break down.</p>
+                )}
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        <div className="mt-6">
+          <Top25Ticker games={show.top25Ticker} />
         </div>
-      </section>
-    </div>
+      </div>
+    </>
   );
 }

@@ -237,12 +237,27 @@ export interface HelmetSticker {
   reason: string;
 }
 
+export interface Top25TickerTeam {
+  name: string;
+  short: string;
+  colors: TeamColors;
+  rank: number | null;
+}
+
+export interface Top25TickerGame {
+  winner: Top25TickerTeam;
+  loser: Top25TickerTeam;
+  winnerScore: number;
+  loserScore: number;
+}
+
 export interface RecapShowData {
   generatedAt: string;
   snapshotId: string;
   title: string;
   segments: RecapShowSegment[];
   helmetStickers: HelmetSticker[];
+  top25Ticker: Top25TickerGame[];
 }
 
 export interface Manifest {
