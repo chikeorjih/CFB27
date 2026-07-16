@@ -1,6 +1,7 @@
 import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPunditTakes } from './build/pundits.js';
+import { buildRecapShow } from './build/recapShow.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -283,6 +284,7 @@ function base(p) {
 function buildPlayerBoxScore(performers) {
   const offense = performers.filter((p) => p.statType === 'GameOffensiveStats');
   const defense = performers.filter((p) => p.statType === 'GameDefensiveStats');
+  const oline = performers.filter((p) => p.statType === 'GameOLineStats');
 
   const passing = offense
     .filter((p) => (p.stats.PASSATTEMPTS ?? 0) > 0)
@@ -319,7 +321,50 @@ function buildPlayerBoxScore(performers) {
       sacks: (p.stats.DLINESACKS ?? 0) + (p.stats.DLINEHALFSACK ?? 0) * 0.5,
     }));
 
-  return { passing, rushing, receiving, turnovers, defense: defenseTop };
+  const trenches = oline
+    .filter((p) => (p.stats.OLINEPANCAKES ?? 0) > 0)
+    .sort((a, b) => (b.stats.OLINEPANCAKES ?? 0) - (a.stats.OLINEPANCAKES ?? 0))
+    .slice(0, 3)
+    .map((p) => ({ ...base(p), pancakes: p.stats.OLINEPANCAKES ?? 0, sacksAllowed: p.stats.OLINESACKSALLOWED ?? 0 }));
+
+  return { passing, rushing, receiving, turnovers, defense: defenseTop, trenches };
+}
+
+// Every published game league-wide for a given week, winner/loser resolved
+// with full team summaries and efficiency stats on both sides. This is what
+// lets the Helmet Stickers feature pick standout teams from across the
+// country instead of only the user's own franchise team - the parser
+// already reads Team/SeasonGame/TeamStats for the whole league (see
+// snapshot.js), it's just never been surfaced outside the user's own game
+// until now.
+function buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, week) {
+  if (week == null) return [];
+  const results = [];
+  for (const g of snap.SeasonGame) {
+    if (g.SeasonWeek !== week || !g.GameStatus || g.GameStatus === 'Unplayed' || !g.HasBeenPublished) continue;
+    if (g.HomeScore == null || g.AwayScore == null || g.HomeScore === g.AwayScore) continue; // no ties to crown
+
+    const home = teamsById.get(g.HomeTeamRef?.rowNumber);
+    const away = teamsById.get(g.AwayTeamRef?.rowNumber);
+    if (!home || !away) continue;
+
+    const homeSummary = summarizeTeam(home, conferenceByTeamId, snap.meta.userTeamId);
+    const awaySummary = summarizeTeam(away, conferenceByTeamId, snap.meta.userTeamId);
+    const homeStats = g.HomeTeamStatCacheRef ? snap.teamStatsById.get(g.HomeTeamStatCacheRef.rowNumber) : null;
+    const awayStats = g.AwayTeamStatCacheRef ? snap.teamStatsById.get(g.AwayTeamStatCacheRef.rowNumber) : null;
+    const homeWon = g.HomeScore > g.AwayScore;
+
+    results.push({
+      winner: homeWon ? homeSummary : awaySummary,
+      loser: homeWon ? awaySummary : homeSummary,
+      winnerScore: homeWon ? g.HomeScore : g.AwayScore,
+      loserScore: homeWon ? g.AwayScore : g.HomeScore,
+      margin: Math.abs(g.HomeScore - g.AwayScore),
+      winnerEfficiency: computeEfficiency(homeWon ? homeStats : awayStats),
+      loserEfficiency: computeEfficiency(homeWon ? awayStats : homeStats),
+    });
+  }
+  return results;
 }
 
 function buildPlayerSpotlight(snap) {
@@ -427,6 +472,13 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
   }
   const punditTakes = buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame }, previousPundits);
   await writeJson(path.join(weekOutDir, 'pundits.json'), { generatedAt, snapshotId: meta.snapshotId, takes: punditTakes });
+
+  // The GameDay Final show script - a multi-persona conversation, computed
+  // once at build time same as pundits.json (see src/build/recapShow.js for
+  // the segment pool and the LLM-backed-generator extension point).
+  const weeklyGames = buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, teamSpotlight.week);
+  const recapShow = buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, weeklyGames });
+  await writeJson(path.join(weekOutDir, 'recap-show.json'), { generatedAt, snapshotId: meta.snapshotId, ...recapShow });
 
   // The snapshot's own meta.week is "CurrentWeek" from the save (can be
   // mid-week, ahead of the last completed game). The team-spotlight's game

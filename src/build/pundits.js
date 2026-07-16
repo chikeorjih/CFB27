@@ -18,7 +18,7 @@
 // what a future LLM-backed generator would need to fill in - see the note
 // at the bottom of this file.
 
-function pick(seed, options) {
+export function pick(seed, options) {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   return options[hash % options.length];
@@ -47,7 +47,7 @@ function formatClock(seconds) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function headlineStatLine(player) {
+export function headlineStatLine(player) {
   const s = player.stats;
   switch (player.statType) {
     case 'GameOffensiveStats': {

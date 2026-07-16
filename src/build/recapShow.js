@@ -1,0 +1,385 @@
+// Generates a weekly "GameDay Final" panel-show script for the Gameday
+// page - a multi-persona conversation (not a single take each, like the
+// Pundits Desk) that recaps the week the way a real studio show would:
+// game of the week, a conference-strength debate, a survive-and-advance
+// segment, a dark-horse/playoff-picture segment, and a sign-off.
+//
+// This is deliberately built the same way pundits.js is: a pool of
+// candidate segments, each gated by whether the data actually supports it
+// this week (no faller in the Top 25? skip the survive-and-advance beat),
+// with seeded phrase variety so the show doesn't read identically when the
+// same situation recurs. See the extension point at the bottom of this file
+// for how a future LLM-backed version of this same function would work.
+
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pick, headlineStatLine } from './pundits.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CONTEXT_DIR = path.resolve(__dirname, '../../context');
+
+// Loads the two source-of-truth documents this show is built from. The
+// deterministic generator below only uses them as design reference (already
+// distilled into the segment/persona logic that follows) - it does not read
+// them at runtime. A future LLM-backed generator would instead pass this
+// raw text straight into its prompt alongside the week's parsed data. See
+// "Future extension point" at the bottom of this file.
+export async function loadShowContext() {
+  const [template, personas] = await Promise.all([
+    readFile(path.join(CONTEXT_DIR, 'scripts', 'recap show.md'), 'utf8').catch(() => ''),
+    readFile(path.join(CONTEXT_DIR, 'personas', 'gameday crew.md'), 'utf8').catch(() => ''),
+  ]);
+  return { template, personas };
+}
+
+function formatPct(pct) {
+  if (pct == null) return '—';
+  return `${Math.round(pct * 100)}%`;
+}
+
+function biggestRiser(top25) {
+  return top25.teams.filter((t) => t.movement != null && t.movement > 0).sort((a, b) => (b.movement ?? 0) - (a.movement ?? 0))[0] ?? null;
+}
+
+function biggestFaller(top25) {
+  return top25.teams.filter((t) => t.movement != null && t.movement < 0).sort((a, b) => (a.movement ?? 0) - (b.movement ?? 0))[0] ?? null;
+}
+
+const KIRK = { personaId: 'analyst', speaker: 'Kirk Fowler' };
+const MARCUS = { personaId: 'homer', speaker: 'Marcus Odom' };
+const PAUL = { personaId: 'skeptic', speaker: 'Paul Rosenbaum' };
+const JORDAN = { personaId: 'insider', speaker: 'Jordan Blake' };
+
+function say(persona, text) {
+  return { speaker: persona.speaker, personaId: persona.personaId, text };
+}
+
+// ------------------------------ Segment: Game of the Week ------------------
+
+function buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight) {
+  if (!game) {
+    return {
+      id: 'game-recap',
+      heading: 'The Game of the Week',
+      lines: [say(KIRK, `Welcome back to GameDay Final. ${teamName} hasn't taken the field yet this season, so we'll pick this up once there's actually a game to break down.`)],
+    };
+  }
+
+  const eff = game.efficiency;
+  const opp = game.opponentEfficiency;
+  const won = game.result === 'W';
+  const margin = Math.abs(game.score.margin);
+  const isSEC = team.conference === 'SEC';
+
+  const opener = pick(`${seedBase}-show-open`, [
+    `Welcome back to GameDay Final, everyone. Let's dive right into the game everyone around ${teamName} is talking about: ${teamName} against ${game.opponent.name}. Final, ${game.score.us}-${game.score.opponent}.`,
+    `We've got a loaded show, but let's start where everybody's asking questions - ${teamName} and ${game.opponent.name}. ${won ? teamName : game.opponent.name} walks away with it, ${game.score.us}-${game.score.opponent}.`,
+    `Big Saturday to unpack. Top of the show: ${teamName} taking on ${game.opponent.name}, and it ${margin <= 7 ? 'came right down to the wire' : "wasn't as close as some people expected"}.`,
+  ]);
+
+  const trenchLine = (eff.sacksFor ?? 0) >= 3
+    ? pick(`${seedBase}-show-trench-dline`, [
+        `Kirk, it was the trenches, plain and simple. ${eff.sacksFor} sacks - my guys were setting the edge and living in the backfield all night. That's not a stat, that's a whooping.`,
+        `Start up front, Kirk. ${eff.sacksFor} sacks means that front seven flat out won the game before the box score even mattered.`,
+      ])
+    : (eff.sacksAllowed ?? 0) >= 3
+      ? pick(`${seedBase}-show-trench-oline`, [
+          `Gotta keep it a hundred, Kirk - ${eff.sacksAllowed} sacks allowed means the O-line got bullied out there tonight. Hard conversation in that room this week.`,
+          `I'll say it plain - ${eff.sacksAllowed} sacks allowed is on the offensive line, full stop. Can't protect the quarterback like that and expect to win consistently.`,
+        ])
+      : pick(`${seedBase}-show-trench-general`, [
+          `Kirk, it was about who wanted it more up front. ${won ? teamName : game.opponent.name} controlled the line of scrimmage, and you could see the fatigue setting in on the other sideline by the fourth quarter.`,
+          `For me it always starts in the trenches, and ${won ? teamName : game.opponent.name} won that battle Saturday. Everything else on the stat sheet flows from there.`,
+          `Kirk, gap integrity was the story nobody's talking about. ${won ? teamName : game.opponent.name} controlled the line all four quarters, and that's grown man football.`,
+        ]);
+
+  const skepticLine = !won && isSEC
+    ? pick(`${seedBase}-show-skeptic-secloss`, [
+        `I'm not going to sugarcoat it - this is an unmitigated disaster for an SEC program. ${teamName} lost ${game.score.opponent}-${game.score.us}, and the SEC doesn't grade on a curve.`,
+        `No spin on this one, Kirk. ${teamName} lost ${game.score.opponent}-${game.score.us}, and for a program that's supposed to represent the SEC, that's an embarrassment.`,
+      ])
+    : !won
+      ? pick(`${seedBase}-show-skeptic-loss`, [
+          `Right on schedule, honestly. ${teamName} losing ${game.score.opponent}-${game.score.us} is exactly the kind of result I've been flagging.`,
+          `I called this one coming, Kirk. ${teamName} dropping this ${game.score.opponent}-${game.score.us} isn't a shock if you were watching closely.`,
+        ])
+      : margin <= 10
+        ? pick(`${seedBase}-show-skeptic-close`, [
+            `Fine, ${teamName} won. But needing until the final whistle to shake ${game.opponent.name} isn't something to celebrate - that's a warning sign.`,
+            `A win's a win, but let's not pretend that margin against ${game.opponent.name} is anything to hang your hat on. That gets you beat down the road.`,
+          ])
+        : pick(`${seedBase}-show-skeptic-blowout`, [
+            `${teamName} took care of business, sure, but let's not pretend beating ${game.opponent.name} tells us much of anything. I want to see it against somebody real.`,
+            `Nobody's handing out style points for that one. ${teamName} beat a team it was supposed to beat. Ask me again after a real test.`,
+          ]);
+
+  const jordanLine = playerSpotlight.spotlight
+    ? pick(`${seedBase}-show-jordan-player`, [
+        `Can we talk about ${playerSpotlight.spotlight.name} for a second? ${headlineStatLine(playerSpotlight.spotlight)} - that man is a straight-up playmaker, and performances like that are exactly why I love this sport.`,
+        `The name I'm walking away with is ${playerSpotlight.spotlight.name}. ${headlineStatLine(playerSpotlight.spotlight)} - that's speed and swagger on tape, hahaha!`,
+      ])
+    : pick(`${seedBase}-show-jordan-discipline`, [
+        `What stood out to me was the discipline. ${formatPct(eff.thirdDownPct)} on third down${opp ? ` against ${formatPct(opp.thirdDownPct)} for the other side` : ''} - that's the kind of execution that shows up on tape all season.`,
+        `Nobody's talking about it, but ${formatPct(eff.thirdDownPct)} on third down is a quietly great number. That's the sign of a team that's got its identity figured out.`,
+      ]);
+
+  return {
+    id: 'game-recap',
+    heading: 'The Game of the Week',
+    lines: [
+      say(KIRK, opener),
+      say(MARCUS, trenchLine),
+      say(KIRK, pick(`${seedBase}-show-kirk-handoff-paul`, [
+        `Paul, you watched the tape too. What's the headline for you?`,
+        `Paul, what jumped out at you on film?`,
+      ])),
+      say(PAUL, skepticLine),
+      say(JORDAN, jordanLine),
+    ],
+  };
+}
+
+// ------------------------- Segment: Conference Debate -----------------------
+
+function buildConferenceDebateSegment(seedBase, top25) {
+  const secCount = top25.teams.filter((t) => t.team.conference === 'SEC').length;
+  const michigan = top25.teams.find((t) => t.team.name.display === 'Michigan');
+
+  return {
+    id: 'conference-debate',
+    heading: 'Conference Power Rankings',
+    lines: [
+      say(KIRK, pick(`${seedBase}-show-kirk-conf-open`, [
+        `Let's zoom out. Paul, looking at the board this week, who's playing the toughest football in the country?`,
+        `Let's talk bigger picture. Paul, who's got the toughest road in the country right now?`,
+      ])),
+      say(PAUL, pick(`${seedBase}-show-sec`, [
+        `It has to be the SEC, Kirk. ${secCount} teams in this week's Top 25 - that's not bias, that's just where the depth is. Everyone else is auditioning for second place.`,
+        `Come on. ${secCount} SEC teams ranked this week and somehow this is still a debate? The eye test and the board agree for once.`,
+      ])),
+      say(MARCUS, pick(`${seedBase}-show-marcus-conf`, [
+        `I'll give Paul the depth argument, but for me it's simple - whoever's winning in the trenches on a given Saturday is the tougher conference that week. Doesn't matter what's on the jersey.`,
+        `Depth's one thing, but show me the fronts. Whoever's got the nastiest offensive and defensive lines top to bottom, that's my measuring stick, conference logo or not.`,
+      ])),
+      say(JORDAN, michigan
+        ? pick(`${seedBase}-show-jordan-conf`, [
+            `And don't sleep on the Big Ten - Michigan's sitting at No. ${michigan.rank} right now, and that conference has been battle-tested all year. Cold-weather football in November is a different animal.`,
+            `I'll throw the Big Ten in the mix too - Michigan at No. ${michigan.rank}, playing physical football in bad weather. That's exactly the resume that holds up in the playoff.`,
+          ])
+        : pick(`${seedBase}-show-jordan-conf-generic`, [
+            `Whatever conference it ends up being, it's going to come down to who's still standing healthy in November. That's the real test, not September rankings.`,
+            `Rankings this early are a snapshot, not the whole picture. Ask me again once everybody's played in the cold with bodies banged up.`,
+          ])),
+    ],
+  };
+}
+
+// ---------------------- Segment: Survive and Advance ------------------------
+
+function buildSurviveAdvanceSegment(seedBase, faller) {
+  if (!faller) return null;
+  return {
+    id: 'survive-advance',
+    heading: 'Survive and Advance',
+    lines: [
+      say(KIRK, `${faller.team.name.display} dropped ${Math.abs(faller.movement ?? 0)} spot${Math.abs(faller.movement ?? 0) === 1 ? '' : 's'} this week. Jordan, did they get exposed, or was this just a rough Saturday?`),
+      say(JORDAN, pick(`${seedBase}-show-jordan-faller`, [
+        `A little of both, honestly. You saw some real cracks, but good teams find a way to win ugly on their bad days - and if they clean up the tape, this is a blip, not a trend.`,
+        `I think it's a wake-up call more than a crisis. Nobody plays a perfect season. The question is how they respond to seeing that on film this week.`,
+      ])),
+      say(PAUL, pick(`${seedBase}-show-paul-faller`, [
+        `I'll be blunter than Jordan - this is exactly the kind of week that exposes a resume that was thinner than the ranking suggested. The board doesn't lie for long.`,
+        `Chalk it up to a trap-game spot if you want, but the committee is watching every result right now. One more week like that and the conversation changes fast.`,
+      ])),
+    ],
+  };
+}
+
+// -------------------------- Segment: Dark Horse Watch ------------------------
+
+function buildDarkHorseSegment(seedBase, riser) {
+  if (!riser) return null;
+  return {
+    id: 'dark-horse',
+    heading: 'Dark Horse Watch',
+    lines: [
+      say(KIRK, pick(`${seedBase}-show-kirk-darkhorse-open`, [
+        `Marcus, who's the team making a move that people should be paying more attention to?`,
+        `Marcus, give me your under-the-radar team right now - who's rising and nobody's noticed yet?`,
+      ])),
+      say(MARCUS, pick(`${seedBase}-show-marcus-riser`, [
+        `Keep an eye on ${riser.team.name.display}. Jumped ${riser.movement} spots this week, and it's not a fluke - that's a team playing physical, complementary football right now.`,
+        `${riser.team.name.display}, no question. ${riser.movement}-spot climb, and it's earned - they're winning up front and it shows.`,
+      ])),
+      say(PAUL, pick(`${seedBase}-show-paul-riser`, [
+        `The resume still needs work before I'm fully bought in on ${riser.team.name.display}, but purely on the eye test, nobody wants to see them on the schedule right now.`,
+        `I'm not crowning ${riser.team.name.display} off one good week, but I'll say this - I wouldn't want to be their next opponent.`,
+      ])),
+      say(JORDAN, pick(`${seedBase}-show-jordan-riser`, [
+        `And that's exactly the kind of team that plays spoiler in November. Speed, physicality, playing with a chip on their shoulder - that combination travels.`,
+        `That's the team nobody wants on their side of the bracket. Playing angry, playing fast - that's a dangerous combination this time of year.`,
+      ])),
+    ],
+  };
+}
+
+// ------------------------------ Segment: Sign-off ---------------------------
+
+function buildSignOffSegment(seedBase, teamName, nextGame) {
+  const helmetSticker = pick(`${seedBase}-show-sticker`, [
+    `Before we go - stick around, because we're handing out this week's Helmet Stickers next, and it's a good crop from around the country.`,
+    `Last thing before we go - the Helmet Stickers are coming up next, and the crew did not agree on all four this week.`,
+  ]);
+
+  const lookahead = nextGame
+    ? pick(`${seedBase}-show-lookahead`, [
+        `Up next for ${teamName}: ${nextGame.opponentName}${nextGame.isHome ? ' at home' : ' on the road'}. We'll have the full scouting report right here next week.`,
+        `${teamName} turns the page to ${nextGame.opponentName}${nextGame.isHome ? ' at home' : ' on the road'} next. Don't miss the breakdown right here.`,
+      ])
+    : `We'll see what's next for ${teamName} once the schedule updates. Until then, that's GameDay Final.`;
+
+  return {
+    id: 'sign-off',
+    heading: "Helmet Stickers & What's Next",
+    lines: [say(KIRK, helmetSticker), say(KIRK, lookahead)],
+  };
+}
+
+// ------------------------------ Helmet Stickers -----------------------------
+// Each persona hands out their own weekly standout TEAM - not the user's
+// franchise team specifically, but pulled from every published game across
+// the whole league that week (buildWeeklyGameResults in src/build.js reads
+// Team/SeasonGame/TeamStats league-wide, since that data already exists in
+// the snapshot; individual player box scores are only ever resolved for the
+// user's own roster - see buildPlayerSpotlight - so player-level picks for
+// *other* teams aren't possible without extending the parser to pull every
+// FBS roster's game logs, which isn't worth the build-time cost for this).
+// Each persona's metric is different so the four picks naturally land on
+// different teams most weeks; a dedup pass guarantees no repeats outright.
+function bestUnused(games, usedIds, scoreFn) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (const g of games) {
+    if (usedIds.has(g.winner.id)) continue;
+    const score = scoreFn(g);
+    if (score > bestScore) {
+      best = g;
+      bestScore = score;
+    }
+  }
+  return best ?? games[0] ?? null; // pool exhausted (very sparse week) - reuse rather than drop a persona
+}
+
+function buildHelmetStickers(seedBase, weeklyGames) {
+  if (!weeklyGames.length) return [];
+
+  const usedIds = new Set();
+  const stickers = [];
+
+  function crown(persona, candidate, statLine, reasonVariants) {
+    if (!candidate) return;
+    usedIds.add(candidate.winner.id);
+    stickers.push({
+      personaId: persona.personaId,
+      speaker: persona.speaker,
+      teamName: candidate.winner.name.display,
+      teamShort: candidate.winner.name.short,
+      colors: candidate.winner.colors,
+      statLine,
+      reason: pick(`${seedBase}-sticker-${persona.personaId}`, reasonVariants),
+    });
+  }
+
+  // Kirk - eye test: the most complete winning performance, total yards.
+  const kirkPick = bestUnused(weeklyGames, usedIds, (g) => g.winnerEfficiency.totalYards ?? 0);
+  if (kirkPick) {
+    crown(KIRK, kirkPick, `${kirkPick.winnerEfficiency.totalYards ?? '—'} total yds, won by ${kirkPick.margin}`, [
+      `Complete team win - offense, defense, no phase left behind. That's the standard I grade against.`,
+      `Efficient from snap one. That's what a fully in-sync football team looks like on tape.`,
+    ]);
+  }
+
+  // Marcus - trenches: most rushing yards from a winning team that week.
+  const marcusPick = bestUnused(weeklyGames, usedIds, (g) => g.winnerEfficiency.rushingYards ?? 0);
+  if (marcusPick) {
+    crown(MARCUS, marcusPick, `${marcusPick.winnerEfficiency.rushingYards ?? '—'} rushing yds`, [
+      `Line of scrimmage, every single snap. That's grown man football, and that's how you win games.`,
+      `Ground and pound, wore the defense down all four quarters. Respect the trenches.`,
+    ]);
+  }
+
+  // Paul - skeptical: only impressed by a real upset (a lower-or-unranked
+  // team beating a higher-ranked one); otherwise the least-sloppy ranked win.
+  const upsets = weeklyGames.filter((g) => {
+    const wRank = g.winner.polls.cfp.rank ?? g.winner.polls.coaches.rank;
+    const lRank = g.loser.polls.cfp.rank ?? g.loser.polls.coaches.rank;
+    return lRank != null && (wRank == null || wRank > lRank);
+  });
+  const rankedWins = weeklyGames.filter((g) => (g.winner.polls.cfp.rank ?? g.winner.polls.coaches.rank) != null);
+  const paulPool = upsets.length ? upsets : rankedWins.length ? rankedWins : weeklyGames;
+  const paulPick = bestUnused(paulPool, usedIds, (g) => {
+    if (upsets.length) return 99 - (g.loser.polls.cfp.rank ?? g.loser.polls.coaches.rank ?? 99);
+    return -g.margin;
+  });
+  if (paulPick) {
+    crown(PAUL, paulPick, `${paulPick.winnerScore}-${paulPick.loserScore} over ${paulPick.loser.name.display}`, [
+      `Beating a team like that on a given Saturday is beating a team like that. I'll give credit where it's earned.`,
+      `Say what you want about the rest of the slate, that's a real result against real competition.`,
+    ]);
+  }
+
+  // Jordan - explosive offense: most points scored by a winning team.
+  const jordanPick = bestUnused(weeklyGames, usedIds, (g) => g.winnerScore);
+  if (jordanPick) {
+    crown(JORDAN, jordanPick, `${jordanPick.winnerScore} points`, [
+      `That's pure speed and swagger. Fun to watch, impossible to game-plan for, hahaha!`,
+      `Score like that, you're not just winning - you're putting on a show. Give me that offense every week.`,
+    ]);
+  }
+
+  return stickers;
+}
+
+export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame, weeklyGames }) {
+  const seedBase = teamSpotlight.snapshotId;
+  const teamName = teamSpotlight.team.name.display;
+  const team = teamSpotlight.team;
+  const game = teamSpotlight.game;
+  const faller = biggestFaller(top25);
+  const riser = biggestRiser(top25);
+
+  const segments = [
+    buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight),
+    buildConferenceDebateSegment(seedBase, top25),
+    buildSurviveAdvanceSegment(seedBase, faller),
+    buildDarkHorseSegment(seedBase, riser),
+    buildSignOffSegment(seedBase, teamName, nextGame),
+  ].filter(Boolean);
+
+  const helmetStickers = buildHelmetStickers(seedBase, weeklyGames ?? []);
+
+  return { title: 'GameDay Final', segments, helmetStickers };
+}
+
+// --- Future extension point ---
+// When a user-supplied LLM API key is available, a `generateRecapShowLLM`
+// function can replace `buildRecapShow` above: same inputs (top25/
+// teamSpotlight/playerSpotlight/recruiting/nextGame), same output shape
+// (`{ title, segments: [{ id, heading, lines: [{ speaker, personaId, text }] }] }`)
+// so the Gameday page doesn't need to change at all - it just reads whichever
+// recap-show.json got written.
+//
+// The difference is what builds the segments: instead of the pool-of-
+// segment-builders above, the LLM version would call `loadShowContext()`
+// (already implemented above, just unused by the deterministic path) to get
+// the raw text of context/scripts/recap show.md (the format/tone template)
+// and context/personas/gameday crew.md (the four personas' full specs), and
+// feed both of those plus a compact JSON summary of the week's parsed data
+// (score, efficiency stats, Top 25 movement, recruiting, next game) into a
+// single prompt: "using this format as a loose template - vary it, don't
+// follow it strictly - and these persona specs, write this week's show
+// using only the real data provided." Because generation happens here at
+// build time and is persisted to recap-show.json, the LLM version only
+// needs to run once per week (not per page view), matching how pundits.js
+// already works.

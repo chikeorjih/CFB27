@@ -140,12 +140,18 @@ export interface DefenseLine extends BoxScorePlayerBase {
   sacks: number;
 }
 
+export interface TrenchesLine extends BoxScorePlayerBase {
+  pancakes: number;
+  sacksAllowed: number;
+}
+
 export interface PlayerBoxScoreBreakdown {
   passing: PassingLine[];
   rushing: RushingLine[];
   receiving: ReceivingLine[];
   turnovers: TurnoverLine[];
   defense: DefenseLine[];
+  trenches: TrenchesLine[];
 }
 
 export interface PlayerSpotlightData {
@@ -207,6 +213,36 @@ export interface PunditsData {
   generatedAt: string;
   snapshotId: string;
   takes: PunditTake[];
+}
+
+export interface RecapShowLine {
+  speaker: string;
+  personaId: string;
+  text: string;
+}
+
+export interface RecapShowSegment {
+  id: string;
+  heading: string;
+  lines: RecapShowLine[];
+}
+
+export interface HelmetSticker {
+  personaId: string;
+  speaker: string;
+  teamName: string;
+  teamShort: string;
+  colors: TeamColors;
+  statLine: string | null;
+  reason: string;
+}
+
+export interface RecapShowData {
+  generatedAt: string;
+  snapshotId: string;
+  title: string;
+  segments: RecapShowSegment[];
+  helmetStickers: HelmetSticker[];
 }
 
 export interface Manifest {

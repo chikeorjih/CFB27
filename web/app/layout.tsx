@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Graduate, Open_Sans, Barlow_Condensed } from "next/font/google";
+import { Roboto_Slab, Open_Sans, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
 
-const graduate = Graduate({
+const robotoSlab = Roboto_Slab({
   variable: "--font-headline",
   subsets: ["latin"],
-  weight: "400",
+  weight: "800",
   style: ["normal"],
 });
 
@@ -33,7 +33,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${graduate.variable} ${openSans.variable} ${barlow.variable} h-full antialiased`}
+      className={`${robotoSlab.variable} ${openSans.variable} ${barlow.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

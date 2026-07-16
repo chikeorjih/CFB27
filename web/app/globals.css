@@ -32,6 +32,8 @@ body {
 
 .font-headline {
   font-family: var(--font-headline), system-ui, sans-serif;
+  text-transform: uppercase;
+  font-weight: 800;
 }
 
 .font-stat {

@@ -6,15 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import type { PunditTake } from "@/lib/types";
+import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
 import { TiltCard } from "./TiltCard";
-
-// Headshots for the four fixed personas, keyed by their PunditTake.id.
-const PUNDIT_PHOTOS: Record<string, string> = {
-  analyst: "/img/kirk.png",
-  homer: "/img/marcus.png",
-  skeptic: "/img/paul.png",
-  insider: "/img/jordan.png",
-};
 
 function firstName(name: string): string {
   // Skip title abbreviations like "Dr." so this reads "Sarah said", not "Dr. said"
