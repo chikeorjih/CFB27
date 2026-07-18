@@ -33,7 +33,7 @@ function TakeawayColumn({ title, items, accent }: { title: string; items: string
   );
 }
 
-export function TeamSpotlight({ data, faded = false }: { data: TeamSpotlightData; faded?: boolean }) {
+export function TeamSpotlight({ data }: { data: TeamSpotlightData }) {
   const { team, game, week } = data;
 
   if (!game) {
@@ -51,11 +51,7 @@ export function TeamSpotlight({ data, faded = false }: { data: TeamSpotlightData
 
   return (
     <>
-      {/* Title zone: eyebrow, headline, and the score line. When a hero photo
-          is present this deliberately stays unblurred and background-free so
-          the image reads crisply behind the title - the drop-shadow carries
-          the text's contrast instead of a frosted panel. */}
-      <div className={`p-6 sm:p-8 sm:pb-4 ${faded ? "drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]" : ""}`}>
+      <div className="p-6 sm:p-8 sm:pb-4">
         <div className="mb-4 flex items-center gap-3">
           <span className="eyebrow text-[11px] text-muted">Team Spotlight · Week {(week ?? 0) + 1}</span>
           <span
@@ -103,44 +99,39 @@ export function TeamSpotlight({ data, faded = false }: { data: TeamSpotlightData
         </div>
       </div>
 
-      {/* Stats zone: dense numbers need a solid, high-contrast surface, so
-          this keeps the frosted panel treatment even when the hero photo
-          continues behind the title above it. */}
-      <div className={faded ? "bg-black/35 backdrop-blur-md" : ""}>
-        <div className="px-6 pb-6 pt-2 sm:px-8 sm:pb-8">
-          {/* The header labels stay inset/centered to line up with the
-              numbers below, but each StatRow's divider rule spans the full
-              card width - the numbers sit toward the middle, the rules
-              don't stop short. */}
-          <div className="mx-auto mb-1 flex max-w-lg items-center justify-between">
-            <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{team.name.short}</span>
-            <h3 className="eyebrow text-[11px] text-muted">Team Stats</h3>
-            <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{game.opponent.name}</span>
-          </div>
-          <StatRow label="Total Yards" us={String(game.efficiency.totalYards ?? "—")} opp={String(game.opponentEfficiency.totalYards ?? "—")} />
-          <StatRow label="Total Passing" us={String(game.efficiency.passingYards ?? "—")} opp={String(game.opponentEfficiency.passingYards ?? "—")} />
-          <StatRow label="Total Rushing" us={String(game.efficiency.rushingYards ?? "—")} opp={String(game.opponentEfficiency.rushingYards ?? "—")} />
-          <StatRow label="Yards / Play" us={String(game.efficiency.yardsPerPlayProxy ?? "—")} opp={String(game.opponentEfficiency.yardsPerPlayProxy ?? "—")} />
-          <StatRow
-            label="Red Zone"
-            us={`${game.efficiency.redzoneTDs ?? 0}/${game.efficiency.redzoneAttempts ?? 0}`}
-            opp={`${game.opponentEfficiency.redzoneTDs ?? 0}/${game.opponentEfficiency.redzoneAttempts ?? 0}`}
-          />
-          <StatRow label="3rd Down" us={formatPct(game.efficiency.thirdDownPct)} opp={formatPct(game.opponentEfficiency.thirdDownPct)} />
-          <StatRow label="Possession" us={formatPossession(game.efficiency.possessionSeconds)} opp={formatPossession(game.opponentEfficiency.possessionSeconds)} />
-          <StatRow label="Sacks" us={String(game.efficiency.sacksFor ?? 0)} opp={String(game.opponentEfficiency.sacksFor ?? 0)} />
-          <StatRow
-            label="Turnovers"
-            us={String(game.efficiency.giveaways ?? 0)}
-            opp={String(game.opponentEfficiency.giveaways ?? 0)}
-          />
-          <StatRow label="Penalties" us={`${game.efficiency.penalties ?? 0}-${game.efficiency.penaltyYards ?? 0}`} opp={`${game.opponentEfficiency.penalties ?? 0}-${game.opponentEfficiency.penaltyYards ?? 0}`} />
+      <div className="px-6 pb-6 pt-2 sm:px-8 sm:pb-8">
+        {/* The header labels stay inset/centered to line up with the
+            numbers below, but each StatRow's divider rule spans the full
+            card width - the numbers sit toward the middle, the rules
+            don't stop short. */}
+        <div className="mx-auto mb-1 flex max-w-lg items-center justify-between">
+          <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{team.name.short}</span>
+          <h3 className="eyebrow text-[11px] text-muted">Team Stats</h3>
+          <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{game.opponent.name}</span>
+        </div>
+        <StatRow label="Total Yards" us={String(game.efficiency.totalYards ?? "—")} opp={String(game.opponentEfficiency.totalYards ?? "—")} />
+        <StatRow label="Total Passing" us={String(game.efficiency.passingYards ?? "—")} opp={String(game.opponentEfficiency.passingYards ?? "—")} />
+        <StatRow label="Total Rushing" us={String(game.efficiency.rushingYards ?? "—")} opp={String(game.opponentEfficiency.rushingYards ?? "—")} />
+        <StatRow label="Yards / Play" us={String(game.efficiency.yardsPerPlayProxy ?? "—")} opp={String(game.opponentEfficiency.yardsPerPlayProxy ?? "—")} />
+        <StatRow
+          label="Red Zone"
+          us={`${game.efficiency.redzoneTDs ?? 0}/${game.efficiency.redzoneAttempts ?? 0}`}
+          opp={`${game.opponentEfficiency.redzoneTDs ?? 0}/${game.opponentEfficiency.redzoneAttempts ?? 0}`}
+        />
+        <StatRow label="3rd Down" us={formatPct(game.efficiency.thirdDownPct)} opp={formatPct(game.opponentEfficiency.thirdDownPct)} />
+        <StatRow label="Possession" us={formatPossession(game.efficiency.possessionSeconds)} opp={formatPossession(game.opponentEfficiency.possessionSeconds)} />
+        <StatRow label="Sacks" us={String(game.efficiency.sacksFor ?? 0)} opp={String(game.opponentEfficiency.sacksFor ?? 0)} />
+        <StatRow
+          label="Turnovers"
+          us={String(game.efficiency.giveaways ?? 0)}
+          opp={String(game.opponentEfficiency.giveaways ?? 0)}
+        />
+        <StatRow label="Penalties" us={`${game.efficiency.penalties ?? 0}-${game.efficiency.penaltyYards ?? 0}`} opp={`${game.opponentEfficiency.penalties ?? 0}-${game.opponentEfficiency.penaltyYards ?? 0}`} />
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <TakeawayColumn title="The Good" items={game.threePointTakeaway.good} accent="var(--color-good)" />
-            <TakeawayColumn title="The Bad" items={game.threePointTakeaway.bad} accent="var(--color-bad)" />
-            <TakeawayColumn title="The Big Picture" items={game.threePointTakeaway.bigPicture} accent="var(--color-info)" />
-          </div>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <TakeawayColumn title="The Good" items={game.threePointTakeaway.good} accent="var(--color-good)" />
+          <TakeawayColumn title="The Bad" items={game.threePointTakeaway.bad} accent="var(--color-bad)" />
+          <TakeawayColumn title="The Big Picture" items={game.threePointTakeaway.bigPicture} accent="var(--color-info)" />
         </div>
       </div>
     </>

@@ -253,6 +253,60 @@ export interface Top25TickerGame {
   loserScore: number;
 }
 
+export interface GamedayPreviewPick {
+  personaId: string;
+  speaker: string;
+  teamId: number;
+  teamName: string;
+  teamShort: string;
+  colors: TeamColors;
+  reason: string;
+}
+
+export interface GamedayPreviewTeamRef {
+  id: number;
+  isUserTeam: boolean;
+  name: string;
+  short: string;
+  colors: TeamColors;
+  rank: number | null;
+}
+
+export interface GamedayPreviewOtherGame {
+  home: GamedayPreviewTeamRef;
+  away: GamedayPreviewTeamRef;
+  week: number;
+  picks: GamedayPreviewPick[];
+}
+
+export interface PickTallyEntry {
+  personaId: string;
+  speaker: string;
+  correct: number;
+  incorrect: number;
+}
+
+export interface GamedayPreviewBigGame {
+  home: TeamSummary;
+  away: TeamSummary;
+  week: number;
+  picks: GamedayPreviewPick[];
+}
+
+export interface GamedayPreviewData {
+  generatedAt: string;
+  snapshotId: string;
+  week: number | null;
+  isHome: boolean | null;
+  userTeam: TeamSummary;
+  opponent: TeamSummary | null;
+  script: RecapShowSegment[];
+  picks: GamedayPreviewPick[];
+  bigGame: GamedayPreviewBigGame | null;
+  otherGames: GamedayPreviewOtherGame[];
+  pickTally: PickTallyEntry[];
+}
+
 export interface RecapShowData {
   generatedAt: string;
   snapshotId: string;

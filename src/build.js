@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { buildPunditTakes } from './build/pundits.js';
 import { buildRecapShow } from './build/recapShow.js';
+import { buildGamedayPreview, buildBigGameOfTheWeek, buildPreviewScript, buildMatchupPicks } from './build/gamedayPreview.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -11,12 +12,24 @@ import { buildRecapShow } from './build/recapShow.js';
 //
 // Usage: node src/build.js [--snapshots data/snapshots] [--out data/site]
 
+// Accepts both --flag=value and --flag value.
 function parseArgs(argv) {
   const flags = {};
-  for (const arg of argv) {
-    if (arg.startsWith('--')) {
-      const [key, value] = arg.slice(2).split('=');
-      flags[key] = value ?? true;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (!arg.startsWith('--')) continue;
+    const eq = arg.indexOf('=');
+    if (eq !== -1) {
+      flags[arg.slice(2, eq)] = arg.slice(eq + 1);
+      continue;
+    }
+    const key = arg.slice(2);
+    const next = argv[i + 1];
+    if (next !== undefined && !next.startsWith('--')) {
+      flags[key] = next;
+      i++;
+    } else {
+      flags[key] = true;
     }
   }
   return flags;
@@ -46,6 +59,30 @@ async function loadJson(dir, name) {
 async function writeJson(filePath, data) {
   await mkdir(path.dirname(filePath), { recursive: true });
   await writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+// This build always regenerates every JSON file from the archive - true
+// and safe for every file except the three narrative artifacts, which
+// generateNarratives.js may have already replaced with real LLM output
+// (tracked in .narrative-meta.json). Without this check, running `npm run
+// build` again after generating narratives would silently clobber that
+// real content back to the free template version while the sidecar kept
+// claiming it was still LLM-generated - a real bug caught by hand-testing
+// the two scripts back to back, not a hypothetical.
+async function loadNarrativeMeta(weekOutDir) {
+  try {
+    return JSON.parse(await readFile(path.join(weekOutDir, '.narrative-meta.json'), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+async function writeJsonUnlessLlmGenerated(weekOutDir, name, artifactKey, narrativeMeta, data) {
+  if (narrativeMeta[artifactKey]?.source === 'llm') {
+    console.log(`    ${name}.json already LLM-generated, preserving it`);
+    return;
+  }
+  await writeJson(path.join(weekOutDir, `${name}.json`), data);
 }
 
 // Poll rank fields use 255 as a sentinel for "not applicable" (e.g. FCS
@@ -386,6 +423,178 @@ function buildTop25Ticker(weeklyGames, top25) {
     .sort((a, b) => (a.winner.rank ?? a.loser.rank ?? 99) - (b.winner.rank ?? b.loser.rank ?? 99));
 }
 
+// Each ranked team's own next unplayed game, for the Gameday Preview page's
+// "other big games" panel. Filtering by "same week as the user's next game"
+// (the obvious first approach) turns out to be structurally broken for this
+// game mode: the CPU auto-sims every other team's game the moment a week
+// turns over, while the user's own game sits Unplayed until they actually
+// play it - so by the time there's a next game to preview, every *other*
+// team's game for that same week has usually already happened. Resolving
+// each ranked team's genuine next game (whatever week that falls on)
+// sidesteps that entirely. De-duplicated so a ranked-vs-ranked matchup
+// (each side "discovers" the same game from its own side) only appears once.
+function findNextGameForTeam(seasonGames, teamId) {
+  const upcoming = seasonGames
+    .filter((g) => (g.HomeTeamRef?.rowNumber === teamId || g.AwayTeamRef?.rowNumber === teamId) && g.GameStatus === 'Unplayed')
+    .sort((a, b) => (a.SeasonWeek ?? 0) - (b.SeasonWeek ?? 0));
+  const next = upcoming[0];
+  if (!next) return null;
+  const isHome = next.HomeTeamRef.rowNumber === teamId;
+  return { week: next.SeasonWeek, opponentId: isHome ? next.AwayTeamRef.rowNumber : next.HomeTeamRef.rowNumber, isHome };
+}
+
+function buildUpcomingTop25Games(snap, teamsById, conferenceByTeamId, top25, seedBase) {
+  const rankByTeamId = new Map(top25.teams.map((t) => [t.team.id, t.rank]));
+  const seen = new Set();
+  const results = [];
+
+  for (const entry of top25.teams) {
+    if (entry.team.isUserTeam) continue; // already the spotlight on the left
+    const next = findNextGameForTeam(snap.SeasonGame, entry.team.id);
+    if (!next) continue;
+
+    const dedupeKey = [entry.team.id, next.opponentId].sort((a, b) => a - b).join('-');
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const opponentRow = teamsById.get(next.opponentId);
+    if (!opponentRow) continue;
+    const opponentSummary = summarizeTeam(opponentRow, conferenceByTeamId, snap.meta.userTeamId);
+
+    const teamSide = { id: entry.team.id, isUserTeam: false, name: entry.team.name.display, short: entry.team.name.short, colors: entry.team.colors, rank: entry.rank };
+    const opponentSide = {
+      id: opponentSummary.id,
+      isUserTeam: opponentSummary.isUserTeam,
+      name: opponentSummary.name.display,
+      short: opponentSummary.name.short,
+      colors: opponentSummary.colors,
+      rank: rankByTeamId.get(next.opponentId) ?? null,
+    };
+
+    // Neutral crew picks for this matchup (neither team is the user's, so
+    // no homer bias) - reuses the same generic prediction core as the Big
+    // Game of the Week, just seeded per-game so each card's picks vary.
+    const homeSummary = next.isHome ? entry.team : opponentSummary;
+    const awaySummary = next.isHome ? opponentSummary : entry.team;
+    const picks = buildMatchupPicks({ seedBase: `${seedBase}-other-${homeSummary.id}-${awaySummary.id}`, teamA: homeSummary, teamB: awaySummary, isHomeA: true, homerTeamId: null });
+
+    results.push({ home: next.isHome ? teamSide : opponentSide, away: next.isHome ? opponentSide : teamSide, week: next.week, picks });
+  }
+
+  return results.sort((a, b) => (a.home.rank ?? a.away.rank ?? 99) - (b.home.rank ?? b.away.rank ?? 99));
+}
+
+// Prestige rank is the closest real (not fabricated) proxy the save data
+// has for "power program" - there's no literal blue-blood flag, but a top-
+// tier prestige rating is a reasonable stand-in for it.
+const POWER_PRESTIGE_THRESHOLD = 40;
+
+function isPowerTeam(team) {
+  return team.prestige.rank != null && team.prestige.rank <= POWER_PRESTIGE_THRESHOLD;
+}
+
+// Picks which of this week's ranked matchups (already computed by
+// buildUpcomingTop25Games, sorted best-rank-first) becomes the marquee
+// "Big Game of the Week." Two soft preferences, applied as tiers rather
+// than a single sort so the better condition always wins outright:
+//   1. Ranked-vs-ranked beats ranked-vs-power-program beats ranked-vs-
+//      anyone-else (Array.sort is stable, so within a tier the original
+//      best-rank-first order from buildUpcomingTop25Games survives).
+//   2. Within the best tier available, prefer a matchup that doesn't
+//      reuse either team from *last* week's big game, so the same
+//      marquee team doesn't get featured twice in a row when a good
+//      alternative exists - falls back to the top pick anyway if every
+//      candidate would repeat one (small ranked pool some weeks).
+// Only resolves full team summaries for a shortlist (the pool is already
+// sorted, so the top ~15 covers every reasonable choice) rather than the
+// whole league.
+function selectBigGameOfTheWeek(candidates, teamsById, conferenceByTeamId, userTeamId, previousBigGameTeamIds) {
+  if (candidates.length === 0) return null;
+
+  const shortlist = candidates.slice(0, 15).map((entry) => ({
+    entry,
+    home: summarizeTeam(teamsById.get(entry.home.id), conferenceByTeamId, userTeamId),
+    away: summarizeTeam(teamsById.get(entry.away.id), conferenceByTeamId, userTeamId),
+  }));
+
+  function tierOf({ entry, home, away }) {
+    if (entry.home.rank != null && entry.away.rank != null) return 0;
+    if ((entry.home.rank != null && isPowerTeam(away)) || (entry.away.rank != null && isPowerTeam(home))) return 1;
+    return 2;
+  }
+
+  function repeatsLastWeek({ home, away }) {
+    return !!previousBigGameTeamIds && (previousBigGameTeamIds.has(home.id) || previousBigGameTeamIds.has(away.id));
+  }
+
+  const byTier = [...shortlist].sort((a, b) => tierOf(a) - tierOf(b));
+  const chosen = byTier.find((c) => !repeatsLastWeek(c)) ?? byTier[0];
+
+  return { home: chosen.home, away: chosen.away, week: chosen.entry.week };
+}
+
+// Fixed roster for the season-long pick tally - same four personas
+// gameday-preview.json's picks already carry personaId/speaker for, kept
+// here too since a week with no scheduled game (empty picks[]) still needs
+// a persona list to carry the running tally forward with zero new grades.
+const GAMEDAY_PICK_PERSONAS = [
+  { personaId: 'analyst', speaker: 'Kirk Fowler' },
+  { personaId: 'homer', speaker: 'Marcus Odom' },
+  { personaId: 'skeptic', speaker: 'Paul Rosenbaum' },
+  { personaId: 'insider', speaker: 'Jordan Blake' },
+];
+
+// Recomputed from scratch on every build run - deliberately NOT an
+// incremental "read last week's already-frozen tally and add one grade"
+// accumulator. That was the first version of this function, and it had a
+// real bug: a past week's *picks* aren't actually immutable the way its
+// tally contribution was being treated - generate-narratives can (and
+// often does, per the normal pipeline) rewrite a week's picks via LLM
+// *after* a later week's build already graded the old deterministic
+// version and froze the result. Recomputing from whatever's currently on
+// disk for every prior week, every time, means the tally can never drift
+// out of sync with the picks actually being displayed. A season is at
+// most a few dozen weeks, each just two small JSON reads - not worth
+// optimizing away.
+//
+// Each prediction is resolved against its actual outcome by explicit
+// (week, opponentId) identity, not by assuming it resolves in "whichever
+// archived snapshot comes next" - the watcher can legitimately skip
+// archiving a week (a save synced late, the watcher was offline, etc. -
+// see watch.js's already-archived gate), so array-adjacency alone isn't a
+// safe stand-in for "the outcome of this specific predicted game." Matching
+// on the real week number also guards against a rematch against the same
+// opponent later in the season being paired with the wrong week's pick.
+async function buildSeasonPickTally(priorWeekOutDirs, currentWeekOutDir, currentTeamSpotlight) {
+  const tally = new Map(GAMEDAY_PICK_PERSONAS.map((p) => [p.personaId, { personaId: p.personaId, speaker: p.speaker, correct: 0, incorrect: 0 }]));
+  const allWeekOutDirs = [...priorWeekOutDirs, currentWeekOutDir];
+
+  const playedGames = [];
+  for (let i = 1; i < allWeekOutDirs.length; i++) {
+    const isCurrentWeek = i === allWeekOutDirs.length - 1;
+    const spotlight = isCurrentWeek ? currentTeamSpotlight : await loadJson(allWeekOutDirs[i], 'team-spotlight').catch(() => null);
+    if (spotlight?.game && spotlight.week != null) playedGames.push({ week: spotlight.week, game: spotlight.game });
+  }
+
+  for (const weekOutDir of allWeekOutDirs) {
+    const predicting = await loadJson(weekOutDir, 'gameday-preview').catch(() => null);
+    if (!predicting?.picks?.length || !predicting.opponent || predicting.week == null) continue;
+
+    const resolved = playedGames.find((p) => p.week === predicting.week && p.game.opponent.id === predicting.opponent.id);
+    if (!resolved) continue;
+
+    const actualWinnerId = resolved.game.result === 'W' ? predicting.userTeam.id : predicting.opponent.id;
+    for (const pick of predicting.picks) {
+      const entry = tally.get(pick.personaId);
+      if (!entry) continue;
+      if (pick.teamId === actualWinnerId) entry.correct++;
+      else entry.incorrect++;
+    }
+  }
+
+  return [...tally.values()];
+}
+
 function buildPlayerSpotlight(snap) {
   const game = findLatestPublishedGame(snap.SeasonGame, snap.meta.userTeamId);
   if (!game) return { week: null, spotlight: null, alsoNotable: [], note: 'No published games yet this season.' };
@@ -422,7 +631,7 @@ function buildPlayerSpotlight(snap) {
 // Builds all four documents for one snapshot, writing to
 // data/site/weeks/<snapshotId>/ so every parsed week stays browsable rather
 // than only ever showing the latest one.
-async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
+async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs) {
   const [Team, SeasonGame, TeamStats, ConferenceMap, Roster, RosterGameLogs, TeamReport] = await Promise.all([
     loadJson(meta.dir, 'Team'),
     loadJson(meta.dir, 'SeasonGame'),
@@ -448,6 +657,7 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
   };
 
   const generatedAt = new Date().toISOString();
+  const narrativeMeta = await loadNarrativeMeta(weekOutDir);
 
   const top25 = buildTop25(Team, conferenceByTeamId, meta.userTeamId);
   await writeJson(path.join(weekOutDir, 'top25.json'), { generatedAt, snapshotId: meta.snapshotId, ...top25 });
@@ -490,7 +700,7 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
     }
   }
   const punditTakes = buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame }, previousPundits);
-  await writeJson(path.join(weekOutDir, 'pundits.json'), { generatedAt, snapshotId: meta.snapshotId, takes: punditTakes });
+  await writeJsonUnlessLlmGenerated(weekOutDir, 'pundits', 'pundits', narrativeMeta, { generatedAt, snapshotId: meta.snapshotId, takes: punditTakes });
 
   // The GameDay Final show script - a multi-persona conversation, computed
   // once at build time same as pundits.json (see src/build/recapShow.js for
@@ -498,7 +708,86 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir) {
   const weeklyGames = buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, teamSpotlight.week);
   const recapShow = buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, weeklyGames });
   const top25Ticker = buildTop25Ticker(weeklyGames, top25);
-  await writeJson(path.join(weekOutDir, 'recap-show.json'), { generatedAt, snapshotId: meta.snapshotId, ...recapShow, top25Ticker });
+  await writeJsonUnlessLlmGenerated(weekOutDir, 'recap-show', 'recapShow', narrativeMeta, {
+    generatedAt,
+    snapshotId: meta.snapshotId,
+    ...recapShow,
+    top25Ticker,
+  });
+
+  // Gameday Preview - the one forward-looking page in the app (everything
+  // else recaps games already played). Built from the user's next scheduled
+  // game (already resolved in snapshot.js) plus every other ranked team's
+  // own next scheduled game (see buildUpcomingTop25Games for why "same
+  // week" doesn't work here).
+  const nextGame = TeamReport.nextGame;
+  const nextOpponent = nextGame ? summarizeTeam(teamsById.get(nextGame.opponentId), conferenceByTeamId, meta.userTeamId) : null;
+  const gamedayPreview = buildGamedayPreview({
+    seedBase: meta.snapshotId,
+    userTeam: teamSpotlight.team,
+    opponent: nextOpponent,
+    isHome: nextGame?.isHome ?? null,
+    week: nextGame?.week ?? null,
+  });
+  const otherUpcomingGames = buildUpcomingTop25Games(snap, teamsById, conferenceByTeamId, top25, meta.snapshotId);
+
+  // The national "big game of the week" - prefers a ranked-vs-ranked (or
+  // ranked-vs-power-program) matchup over a merely ranked-vs-anyone one,
+  // and tries not to repeat either team from last week's pick. See
+  // selectBigGameOfTheWeek for the tie-break/tier logic. Last week's
+  // choice is safe to read directly (not the recompute-from-scratch
+  // pattern pickTally needs) - which teams make up the big game is decided
+  // once at build time and never touched again by generate-narratives, so
+  // it can't go stale the way picks/tallies could.
+  let previousBigGameTeamIds = null;
+  if (previousWeekOutDir) {
+    try {
+      const previousGamedayPreview = await loadJson(previousWeekOutDir, 'gameday-preview');
+      if (previousGamedayPreview.bigGame) {
+        previousBigGameTeamIds = new Set([previousGamedayPreview.bigGame.home.id, previousGamedayPreview.bigGame.away.id]);
+      }
+    } catch {
+      // no prior gameday-preview.json - fine, no repeat to avoid yet
+    }
+  }
+  const bigGamePicks = buildBigGameOfTheWeek({
+    seedBase: meta.snapshotId,
+    ...(selectBigGameOfTheWeek(otherUpcomingGames, teamsById, conferenceByTeamId, meta.userTeamId, previousBigGameTeamIds) ?? { home: null, away: null, week: null }),
+  });
+  const previewScript = buildPreviewScript(meta.snapshotId, {
+    userTeam: teamSpotlight.team,
+    opponent: nextOpponent,
+    isHome: nextGame?.isHome ?? null,
+    week: nextGame?.week ?? null,
+    bigGame: bigGamePicks,
+  });
+
+  // Season-long pick tally is recomputed fresh every run (see
+  // buildSeasonPickTally for why) and, unlike the rest of this file, is
+  // NOT subject to the LLM-preservation guard below - it depends on other
+  // weeks' picks, which generate-narratives can rewrite at any time, so it
+  // can never be safely frozen the way narrative prose can. If this week's
+  // narrative is otherwise preserved (LLM-generated), only the pickTally
+  // field gets refreshed in place; everything else is left untouched.
+  const pickTally = await buildSeasonPickTally(priorWeekOutDirs ?? [], weekOutDir, teamSpotlight);
+
+  if (narrativeMeta.gamedayPreview?.source === 'llm') {
+    const existingGamedayPreview = await loadJson(weekOutDir, 'gameday-preview').catch(() => null);
+    if (existingGamedayPreview) {
+      await writeJson(path.join(weekOutDir, 'gameday-preview.json'), { ...existingGamedayPreview, pickTally });
+      console.log('    gameday-preview.json narrative preserved, pick tally refreshed');
+    }
+  } else {
+    await writeJson(path.join(weekOutDir, 'gameday-preview.json'), {
+      generatedAt,
+      snapshotId: meta.snapshotId,
+      ...gamedayPreview,
+      script: previewScript,
+      bigGame: bigGamePicks,
+      otherGames: otherUpcomingGames,
+      pickTally,
+    });
+  }
 
   // The snapshot's own meta.week is "CurrentWeek" from the save (can be
   // mid-week, ahead of the last completed game). The team-spotlight's game
@@ -523,12 +812,14 @@ async function main() {
 
   const availableSnapshots = [];
   let previousWeekOutDir = null;
+  const priorWeekOutDirs = [];
   for (const meta of snapshotMetas) {
     console.log(`Building week ${meta.snapshotId}...`);
     const weekOutDir = path.join(outDir, 'weeks', meta.snapshotId);
-    const gameWeek = await buildForSnapshot(meta, weekOutDir, previousWeekOutDir);
+    const gameWeek = await buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs);
     availableSnapshots.push({ snapshotId: meta.snapshotId, seasonYear: meta.seasonYear, week: meta.week, gameWeek });
     previousWeekOutDir = weekOutDir;
+    priorWeekOutDirs.push(weekOutDir);
   }
 
   await writeJson(path.join(outDir, 'manifest.json'), {

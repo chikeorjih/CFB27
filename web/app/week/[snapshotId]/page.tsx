@@ -1,8 +1,6 @@
 import { getManifest, getPlayerSpotlight, getPundits, getTeamReport, getTeamSpotlight, getTop25 } from "@/lib/data";
 import { generateTeamReport } from "@/lib/teamReport";
-import { getHeroImage } from "@/lib/heroImage";
 import { getStudioImage } from "@/lib/studioImage";
-import { HeroBackground } from "@/components/HeroBackground";
 import { TeamSpotlight } from "@/components/TeamSpotlight";
 import { BoxScore } from "@/components/BoxScore";
 import { FlipCard } from "@/components/FlipCard";
@@ -27,7 +25,6 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
   const reportProse = generateTeamReport(teamSpotlight, teamReport, playerSpotlight, top25);
   const viewed = manifest.availableSnapshots.find((w) => w.snapshotId === snapshotId)!;
   const weekNumber = (viewed.gameWeek ?? viewed.week) + 1;
-  const heroImage = await getHeroImage(weekNumber);
   const studioImage = getStudioImage(weekNumber);
 
   return (
@@ -35,7 +32,7 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
       <div className="w-full px-6 pt-6 lg:px-10">
         {/* Team Spotlight and the Pundits Desk share one bordered container -
             two columns inside it (60% / 40%) rather than two separate cards. */}
-        <section className={`border ${heroImage ? "border-white/15 shadow-2xl shadow-black/50" : "border-border bg-surface"}`}>
+        <section className="border border-border bg-surface">
           <div
             className="h-1.5 w-full"
             style={{
@@ -43,13 +40,9 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
             }}
           />
           <div className="grid grid-cols-1 items-start lg:grid-cols-[3fr_2fr] lg:divide-x lg:divide-border">
-            {/* The hero photo is scoped to just this column - HeroBackground
-                fills it via absolute inset-0, so it covers exactly the Team
-                Spotlight content's own height, not the pundits rail. */}
             <div className="relative min-w-0 lg:sticky lg:top-6">
-              {heroImage && <HeroBackground src={heroImage} />}
               <Reveal>
-                <FlipCard front={<TeamSpotlight data={teamSpotlight} faded={!!heroImage} />} back={<BoxScore data={teamSpotlight} playerSpotlight={playerSpotlight} />} />
+                <FlipCard front={<TeamSpotlight data={teamSpotlight} />} back={<BoxScore data={teamSpotlight} playerSpotlight={playerSpotlight} />} />
               </Reveal>
             </div>
             <div className="min-w-0 bg-surface">

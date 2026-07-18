@@ -742,17 +742,84 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
   return takes;
 }
 
-// --- Future extension point ---
-// When a user-supplied LLM API key is available, a `generatePunditTakesLLM`
-// function can replace this one: same inputs (top25/teamSpotlight/
-// playerSpotlight/recruiting/nextGame/previousPundits), same output shape
-// (id/name/role/colors stay fixed personas; weekRecap/teamTake/verdict/
-// detailedSummary/memory become model-generated text, and `data` keeps
-// carrying the running streak/track-record counters forward). The storyline
-// pools in this file (which angle applies + which one got picked) would
-// make a strong prompt scaffold even then - "pick one of these applicable
-// angles and write it up" is a better-constrained prompt than "say
-// something." Because generation already happens here at build time and is
-// persisted to pundits.json, the LLM version only needs to run once per
-// week (not per page view), and the web app doesn't need to change at all -
-// it just reads whichever pundits.json got written.
+// --- LLM-backed sibling ---
+// Same fixed 4-persona roster, same PunditTake output shape as
+// buildPunditTakes above - only the prose fields (weekRecap/teamTake/
+// verdict/detailedSummary) are model-generated; id/name/role/colors stay
+// fixed so the UI never sees an unexpected persona, and `memory` is
+// resolved here from previousPundits the same way memoryLine() does above,
+// not left to the model. Called from generateNarratives.js, which already
+// loaded `sources` (storytelling instructions + personas text, shared
+// across all three narrative artifacts) and built `dataContext` (real
+// per-week data, see src/build/llm/promptContext.js) once per week.
+import { generateJSON } from './llm/index.js';
+import { assembleNarrativePrompt } from './llm/promptAssembly.js';
+
+const PUNDITS_LLM_PERSONAS = [
+  { id: 'analyst', name: 'Kirk Fowler', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
+  { id: 'homer', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
+  { id: 'skeptic', name: 'Paul Rosenbaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
+  { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
+];
+
+const PUNDITS_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    takes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          personaId: { type: 'string', enum: PUNDITS_LLM_PERSONAS.map((p) => p.id) },
+          weekRecap: { type: 'string' },
+          teamTake: { type: 'string' },
+          verdict: { type: 'string' },
+          detailedSummary: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['personaId', 'weekRecap', 'teamTake', 'verdict', 'detailedSummary'],
+      },
+    },
+  },
+  required: ['takes'],
+};
+
+export async function generatePunditTakesLLM({ sources, dataContext }, previousPundits) {
+  const artifactInstructions = [
+    'You are writing the "Pundits Desk" - four short weekly takes, one per persona, about this week\'s spotlighted game and program storylines.',
+    'For EVERY positive claim any persona makes, pair it with a real underlying negative metric from the data (the counter-narrative filter from the storytelling instructions) - do not write pure hype with nothing to weigh against it.',
+    'Each persona writes independently in their own established voice:',
+    '- weekRecap: 1-2 sentences, their broader hot take on the sport/rankings this week (not necessarily about the spotlighted team specifically).',
+    '- teamTake: their specific take on the spotlighted team this week, grounded in the real data provided.',
+    '- verdict: a short punchy 3-8 word tagline capturing their take.',
+    '- detailedSummary: 2-4 short paragraphs expanding on teamTake with specific grounded stats (at least 2 real data points per the storytelling instructions\' statistical-grounding rule).',
+    previousPundits
+      ? `Last week, each persona said (for continuity - reference/build on this where natural, e.g. "last week I said X, this week..."): ${JSON.stringify(
+          previousPundits.takes.map((t) => ({ personaId: t.id, verdict: t.verdict, teamTake: t.teamTake }))
+        )}`
+      : 'This is the first week of coverage - no prior takes exist to reference.',
+  ].join('\n');
+
+  const outputContractDescription =
+    'Return {"takes": [...]} with exactly 4 entries, one per personaId ("analyst", "homer", "skeptic", "insider"), each with weekRecap/teamTake/verdict/detailedSummary as described above. Do not include id/name/role/colors - those are added programmatically.';
+
+  const { systemPrompt, userPrompt } = assembleNarrativePrompt({ sources, dataContext, artifactInstructions, outputContractDescription });
+  const result = await generateJSON({ systemPrompt, userPrompt, responseSchema: PUNDITS_RESPONSE_SCHEMA });
+
+  const generatedByPersonaId = new Map(result.takes.map((t) => [t.personaId, t]));
+  return PUNDITS_LLM_PERSONAS.map((persona) => {
+    const generated = generatedByPersonaId.get(persona.id);
+    if (!generated) throw new Error(`Gemini response missing a take for persona "${persona.id}".`);
+    const prev = previousPundits?.takes.find((t) => t.id === persona.id) ?? null;
+    return {
+      id: persona.id,
+      name: persona.name,
+      role: persona.role,
+      colors: persona.colors,
+      weekRecap: generated.weekRecap,
+      teamTake: generated.teamTake,
+      verdict: generated.verdict,
+      detailedSummary: generated.detailedSummary,
+      memory: memoryLine(prev, prev ? 'see above for how this week compares' : null),
+    };
+  });
+}

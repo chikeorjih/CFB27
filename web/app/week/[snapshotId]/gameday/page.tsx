@@ -2,16 +2,10 @@ import Image from "next/image";
 import { getManifest, getRecapShow } from "@/lib/data";
 import { getStudioImage } from "@/lib/studioImage";
 import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
+import { PUNDIT_COLORS } from "@/lib/punditColors";
 import { Reveal } from "@/components/Reveal";
 import { TeamBadge } from "@/components/TeamBadge";
 import type { HelmetSticker, RecapShowLine, Top25TickerGame } from "@/lib/types";
-
-const PUNDIT_COLORS: Record<string, string> = {
-  analyst: "#2b6cb0",
-  homer: "#c05621",
-  skeptic: "#742a2a",
-  insider: "#2f855a",
-};
 
 // Kirk hosts/asks the questions, so his lines anchor the left side of the
 // conversation like a chat thread; the three panelists responding to him

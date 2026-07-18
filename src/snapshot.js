@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { openFranchise, readAll, createTableCache, resolveRef } from './lib/franchise.js';
+import { openFranchise, readAll, createTableCache, resolveRef, formatSnapshotId } from './lib/franchise.js';
 
 // Extracts one week's worth of data from a CFB27 dynasty save, scoped
 // tightly to what the three webapp screens actually need: a Top 25 board, a
@@ -29,9 +29,23 @@ const TEAM_FIELDS = [
   'TEAM_BACKGROUNDCOLORR', 'TEAM_BACKGROUNDCOLORG', 'TEAM_BACKGROUNDCOLORB',
   'TEAM_BACKGROUNDCOLORR2', 'TEAM_BACKGROUNDCOLORG2', 'TEAM_BACKGROUNDCOLORB2',
   'TopClassRank', 'TopClassConferenceRank', 'CommittedPlayers', 'UserCharacter', 'Roster',
+  // Narrative-context additions (storytelling instructions doc) - scheme
+  // identity and "hostile environment" signal, both real per-team columns,
+  // no extra resolution cost since Team is already read league-wide.
+  'CurrentOffensiveScheme', 'CurrentDefensiveScheme', 'ToughestPlacesRank', 'ToughestPlacesScore',
+  // The team's own direct pointer to its current head coach - see the
+  // coachTenure() resolution below for why this is used instead of joining
+  // Coach.TeamIndex.
+  'HeadCoach',
 ];
 
-const COACH_FIELDS = ['IsUserControlled', 'TeamIndex', 'FirstName', 'LastName'];
+const COACH_FIELDS = [
+  'IsUserControlled', 'TeamIndex', 'FirstName', 'LastName',
+  // Coaching-tenure narrative signal (structural-rebuild-vs-decay angle) -
+  // scoped to just the user's coach + that week's opponent coach at use
+  // time, but the table itself is small/cheap to read in full like Team is.
+  'DominantArchetype', 'YearsCoaching', 'SeasonsWithTeam', 'CareerWinSeasons',
+];
 
 const SEASON_GAME_FIELDS = [
   'HomeTeam', 'AwayTeam', 'GameStatus', 'HasBeenPublished', 'SeasonWeek',
@@ -39,6 +53,9 @@ const SEASON_GAME_FIELDS = [
   'HomeScoreQuarter1', 'HomeScoreQuarter2', 'HomeScoreQuarter3', 'HomeScoreQuarter4', 'HomeScoreOT',
   'AwayScoreQuarter1', 'AwayScoreQuarter2', 'AwayScoreQuarter3', 'AwayScoreQuarter4', 'AwayScoreOT',
   'HomeTeamStatCache', 'AwayTeamStatCache', 'GameDateMonth', 'GameDateDay', 'Attendance',
+  // Weather narrative signal - real per-game conditions (already-played
+  // games only; there's no separate "forecast" for the next unplayed one).
+  'WindSpeed', 'PrecipitationChance', 'PrecipitationIntensity', 'Temperature', 'Weather',
 ];
 
 const TEAM_STATS_FIELDS = [
@@ -51,10 +68,50 @@ const PLAYER_FIELDS = [
   'TeamIndex', 'FirstName', 'LastName', 'Position', 'OverallRating', 'GameStats',
   'TraitDevelopment', 'ProspectStarRating', 'SchoolYear', 'JerseyNum',
   'PLYR_HOME_STATE', 'PLYR_HOME_TOWN',
+  // Depth-chart/injury/pipeline narrative signals, franchise roster only.
+  // (There's a real DepthChart table and a real SchoolPipelineInfluence
+  // table too, but neither has a field that cleanly joins back to a team
+  // without guessing at an unverified indirection - skipped rather than
+  // built on an unconfirmed table relationship. RedshirtStatus/
+  // PLYR_ISCAPTAIN/SchoolYear plus OverallRating already cover most of the
+  // "who's the starter vs. next man up" narrative value: the highest-rated
+  // healthy player at a position is a reliable proxy for "starter" without
+  // needing the literal depth chart ordering.)
+  'RedshirtStatus', 'PLYR_ISCAPTAIN', 'InjuryRating', 'ToughnessRating', 'WasPreviouslyInjured',
+  'AbsoluteTransferChance', 'AbsoluteGoProChance', 'HomePipeline',
 ];
 
-function pad(n) {
-  return String(n).padStart(2, '0');
+// EA's internal scheme codes aren't display-ready - map the ones actually
+// observed in a real save to readable names, with a same-string fallback
+// for anything unmapped (new codes added in a future game update, etc.).
+const OFFENSIVE_SCHEME_NAMES = {
+  OFF_AIR_RAID: 'Air Raid',
+  OFF_MULTIPLE_OFFENSE: 'Multiple',
+  OFF_OPTION: 'Option',
+  OFF_PISTOL: 'Pistol',
+  OFF_POWER_SPREAD: 'Power Spread',
+  OFF_PRO_STYLE: 'Pro Style',
+  OFF_RUN_AND_SHOOT: 'Run and Shoot',
+  OFF_SPREAD: 'Spread',
+  OFF_SPREAD_OPTION: 'Spread Option',
+  OFF_VEER_AND_SHOOT: 'Veer and Shoot',
+};
+
+const DEFENSIVE_SCHEME_NAMES = {
+  DEF_BASE3_4: 'Base 3-4',
+  DEF_BASE4_3: 'Base 4-3',
+  DEF_3_2_6: '3-2-6',
+  DEF_3_3_5: '3-3-5',
+  DEF_3_3_5_TITE: '3-3-5 Tite',
+  DEF_3_4_MULTIPLE: 'Multiple 3-4',
+  DEF_4_2_5: '4-2-5',
+  DEF_4_3_MULTIPLE: 'Multiple 4-3',
+  DEF_MULTIPLE_DEFENSE: 'Multiple',
+};
+
+function schemeDisplayName(code, map) {
+  if (!code) return null;
+  return map[code] ?? code;
 }
 
 async function resolveConferenceMembership(franchise, tableCache) {
@@ -172,6 +229,42 @@ function findNextGame(seasonGames, teamsById, userTeamId) {
   return { week: next.SeasonWeek, opponentId, opponentName: opponent?.DisplayName ?? null, isHome };
 }
 
+// Injury is a small, league-wide table (dozens of rows, not thousands) -
+// cheap to read in full and filter down to the franchise roster in JS,
+// rather than trying to join it at the query level.
+function resolveInjuries(injuryRows, rosterIndices) {
+  return injuryRows
+    .filter((row) => row.PlayerRef?.tableId && rosterIndices.has(row.PlayerRef.rowNumber))
+    .map((row) => ({
+      playerId: row.PlayerRef.rowNumber,
+      type: row.Type ?? null,
+      severity: row.Severity ?? null,
+      minDuration: row.MinDuration ?? null,
+      maxDuration: row.MaxDuration ?? null,
+    }));
+}
+
+// Rivalry is league-wide (every rivalry pair in the game, not just this
+// save's teams that have played each other) - filtered down to only the
+// franchise team's own rivalries.
+function resolveRivalries(rivalryRows, userTeamId) {
+  return rivalryRows
+    .filter((row) => row.Team1Ref?.rowNumber === userTeamId || row.Team2Ref?.rowNumber === userTeamId)
+    .map((row) => {
+      const userIsTeam1 = row.Team1Ref.rowNumber === userTeamId;
+      const opponentId = userIsTeam1 ? row.Team2Ref?.rowNumber ?? null : row.Team1Ref?.rowNumber ?? null;
+      return {
+        name: row.Name ?? null,
+        opponentId,
+        userWins: userIsTeam1 ? row.Team1Wins ?? null : row.Team2Wins ?? null,
+        opponentWins: userIsTeam1 ? row.Team2Wins ?? null : row.Team1Wins ?? null,
+        streakTeam: row.StreakTeam ?? null,
+        streakLength: row.StreakLength ?? null,
+        firstYearPlayed: row.FirstYearPlayed ?? null,
+      };
+    });
+}
+
 async function main() {
   const [filePath, outDirArg] = process.argv.slice(2);
   if (!filePath) {
@@ -191,6 +284,13 @@ async function main() {
   const { records: teams } = await readAll(franchise, 'Team', TEAM_FIELDS);
   const teamsById = new Map(teams.map((t) => [t.index, t]));
 
+  // Coach is small/cheap league-wide (like Team), read in full up front
+  // regardless of which team-detection path fires below, since it's also
+  // needed afterward for the user coach's + next opponent's coach's tenure
+  // fields - narrative context, not just the detection fallback.
+  const { records: coaches } = await readAll(franchise, 'Coach', COACH_FIELDS);
+  const coachesByIndex = new Map(coaches.map((c) => [c.index, c]));
+
   // Team.UserCharacter (which team's coach slot is explicitly tied to the
   // human profile) is the reliable signal. Coach.TeamIndex can go stale -
   // e.g. in one observed save, the user's coach record still pointed at a
@@ -201,7 +301,6 @@ async function main() {
 
   if (userTeamId == null) {
     console.log('  no team has UserCharacter set - falling back to Coach.IsUserControlled...');
-    const { records: coaches } = await readAll(franchise, 'Coach', COACH_FIELDS);
     const userCoach = coaches.find((c) => c.IsUserControlled);
     if (!userCoach) throw new Error('No user-controlled coach or team found in this save.');
     userTeamId = userCoach.TeamIndex;
@@ -232,7 +331,53 @@ async function main() {
   const commits = userTeam ? await resolveCommits(tableCache, userTeam, playersByIndex) : [];
   const nextGame = findNextGame(seasonGames, teamsById, userTeamId);
 
-  const snapshotId = `y${seasonInfo.CurrentYear}-wk${pad(seasonInfo.CurrentWeek)}`;
+  console.log('  reading narrative-context tables (injuries, rivalries, neutral sites)...');
+  const { records: injuryRows } = await readAll(franchise, 'Injury');
+  const rosterIndices = new Set(roster.map((p) => p.index));
+  const injuries = resolveInjuries(injuryRows, rosterIndices);
+
+  const { records: rivalryRows } = await readAll(franchise, 'Rivalry');
+  const rivalries = resolveRivalries(rivalryRows, userTeamId);
+
+  const { records: neutralStadiumRows } = await readAll(franchise, 'ScheduleNeutralStadium');
+
+  // Resolved via the team's own HeadCoachRef, not by joining Coach.TeamIndex
+  // - TeamIndex can go stale after a coaching change the same way
+  // Coach.IsUserControlled can (see the UserCharacter comment above): in one
+  // observed save, the actual head coach's own TeamIndex still pointed at a
+  // team he'd left, while a different coach's stale TeamIndex pointed *at*
+  // this team - a TeamIndex join can silently resolve to the wrong person
+  // entirely. The team record's own reference to its coach doesn't have
+  // that failure mode.
+  function headCoachOf(team) {
+    const rowNumber = team?.HeadCoachRef?.rowNumber;
+    return rowNumber != null ? coachesByIndex.get(rowNumber) ?? null : null;
+  }
+  const userCoach = headCoachOf(userTeam);
+  const opponentCoach = nextGame ? headCoachOf(teamsById.get(nextGame.opponentId)) : null;
+  function coachTenure(coach) {
+    if (!coach) return null;
+    return {
+      name: coach.FirstName && coach.LastName ? `${coach.FirstName} ${coach.LastName}` : null,
+      archetype: coach.DominantArchetype ?? null,
+      yearsCoaching: coach.YearsCoaching ?? null,
+      seasonsWithTeam: coach.SeasonsWithTeam ?? null,
+      careerWinSeasons: coach.CareerWinSeasons ?? null,
+    };
+  }
+
+  const narrativeContext = {
+    userTeamScheme: {
+      offense: schemeDisplayName(userTeam?.CurrentOffensiveScheme, OFFENSIVE_SCHEME_NAMES),
+      defense: schemeDisplayName(userTeam?.CurrentDefensiveScheme, DEFENSIVE_SCHEME_NAMES),
+    },
+    userCoach: coachTenure(userCoach),
+    nextOpponentCoach: coachTenure(opponentCoach),
+    injuries,
+    rivalries,
+  };
+
+  const snapshotId = formatSnapshotId(seasonInfo.CurrentYear, seasonInfo.CurrentWeek);
   const outBase = path.resolve(outDirArg ?? 'data/snapshots');
   const outDir = path.join(outBase, snapshotId);
   await mkdir(outDir, { recursive: true });
@@ -244,6 +389,11 @@ async function main() {
   await writeFile(path.join(outDir, 'Roster.json'), JSON.stringify(roster), 'utf8');
   await writeFile(path.join(outDir, 'RosterGameLogs.json'), JSON.stringify(rosterGameLogs), 'utf8');
   await writeFile(path.join(outDir, 'TeamReport.json'), JSON.stringify({ commits, nextGame }), 'utf8');
+  await writeFile(path.join(outDir, 'ScheduleNeutralStadium.json'), JSON.stringify(neutralStadiumRows), 'utf8');
+  // Everything the deterministic web-app pipeline doesn't need but the LLM
+  // narrative-generation pass does - kept in one file so build.js's
+  // existing per-file loading is unaffected by this addition.
+  await writeFile(path.join(outDir, 'NarrativeContext.json'), JSON.stringify(narrativeContext), 'utf8');
 
   const meta = {
     snapshotId,

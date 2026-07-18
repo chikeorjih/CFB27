@@ -11,27 +11,9 @@
 // same situation recurs. See the extension point at the bottom of this file
 // for how a future LLM-backed version of this same function would work.
 
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { pick, headlineStatLine } from './pundits.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONTEXT_DIR = path.resolve(__dirname, '../../context');
-
-// Loads the two source-of-truth documents this show is built from. The
-// deterministic generator below only uses them as design reference (already
-// distilled into the segment/persona logic that follows) - it does not read
-// them at runtime. A future LLM-backed generator would instead pass this
-// raw text straight into its prompt alongside the week's parsed data. See
-// "Future extension point" at the bottom of this file.
-export async function loadShowContext() {
-  const [template, personas] = await Promise.all([
-    readFile(path.join(CONTEXT_DIR, 'scripts', 'recap show.md'), 'utf8').catch(() => ''),
-    readFile(path.join(CONTEXT_DIR, 'personas', 'gameday crew.md'), 'utf8').catch(() => ''),
-  ]);
-  return { template, personas };
-}
+import { generateJSON } from './llm/index.js';
+import { assembleNarrativePrompt } from './llm/promptAssembly.js';
 
 function formatPct(pct) {
   if (pct == null) return '—';
@@ -362,24 +344,110 @@ export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiti
   return { title: 'GameDay Final', segments, helmetStickers };
 }
 
-// --- Future extension point ---
-// When a user-supplied LLM API key is available, a `generateRecapShowLLM`
-// function can replace `buildRecapShow` above: same inputs (top25/
-// teamSpotlight/playerSpotlight/recruiting/nextGame), same output shape
-// (`{ title, segments: [{ id, heading, lines: [{ speaker, personaId, text }] }] }`)
-// so the Gameday page doesn't need to change at all - it just reads whichever
-// recap-show.json got written.
-//
-// The difference is what builds the segments: instead of the pool-of-
-// segment-builders above, the LLM version would call `loadShowContext()`
-// (already implemented above, just unused by the deterministic path) to get
-// the raw text of context/scripts/recap show.md (the format/tone template)
-// and context/personas/gameday crew.md (the four personas' full specs), and
-// feed both of those plus a compact JSON summary of the week's parsed data
-// (score, efficiency stats, Top 25 movement, recruiting, next game) into a
-// single prompt: "using this format as a loose template - vary it, don't
-// follow it strictly - and these persona specs, write this week's show
-// using only the real data provided." Because generation happens here at
-// build time and is persisted to recap-show.json, the LLM version only
-// needs to run once per week (not per page view), matching how pundits.js
-// already works.
+// --- LLM-backed sibling ---
+// Same output shape as buildRecapShow above (`{ title, segments,
+// helmetStickers }` - top25Ticker is added separately by build.js/
+// generateNarratives.js either way, it's pure formatting of already-real
+// data, not narrative). This is where the storytelling instructions' "Big
+// Three" selection (one macro + one micro + one personnel/coaching angle,
+// each its own segment) and counter-narrative filter actually get invoked -
+// recap-show is the one artifact structured enough to hold a full angle
+// catalog as distinct, headed segments.
+// `speaker` is deliberately NOT part of what the model returns for lines/
+// helmetStickers below - only personaId (a fixed enum) is. A JSON schema
+// can constrain personaId to one of 4 values, but it can't cross-validate
+// that whichever speaker name the model also writes actually matches that
+// personaId, and in testing it didn't always: one real response tagged a
+// Jordan Blake line with personaId "homer" (Marcus's id), which would have
+// rendered with the wrong headshot/color in the UI. Deriving speaker from
+// personaId programmatically after the fact removes that failure mode
+// entirely instead of just hoping the model keeps them in sync.
+const PERSONA_SPEAKER_BY_ID = { analyst: KIRK.speaker, homer: MARCUS.speaker, skeptic: PAUL.speaker, insider: JORDAN.speaker };
+
+const RECAP_SHOW_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    segments: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          heading: { type: 'string' },
+          lines: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                personaId: { type: 'string', enum: ['analyst', 'homer', 'skeptic', 'insider'] },
+                text: { type: 'string' },
+              },
+              required: ['personaId', 'text'],
+            },
+          },
+        },
+        required: ['id', 'heading', 'lines'],
+      },
+    },
+    helmetStickers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          personaId: { type: 'string', enum: ['analyst', 'homer', 'skeptic', 'insider'] },
+          teamName: { type: 'string' },
+          teamShort: { type: 'string' },
+          colors: {
+            type: 'object',
+            properties: { primary: { type: 'string' }, secondary: { type: 'string' } },
+            required: ['primary', 'secondary'],
+          },
+          statLine: { type: 'string' },
+          reason: { type: 'string' },
+        },
+        required: ['personaId', 'teamName', 'teamShort', 'colors', 'statLine', 'reason'],
+      },
+    },
+  },
+  required: ['title', 'segments', 'helmetStickers'],
+};
+
+export async function generateRecapShowLLM({ sources, dataContext }) {
+  const artifactInstructions = [
+    'You are writing the "GameDay Final" panel show script - a multi-persona conversation among the four personas (not one take each like the Pundits Desk), the way a real studio show would break down the week.',
+    'A loose structural/tone example is below - vary it, do not follow it strictly, and use only the real data provided, never anything from the example itself:',
+    '',
+    sources.recapTemplate,
+    '',
+    'Apply the storytelling instructions\' "Big Three" rule: produce exactly one macro-level segment (a "Paper Tiger vs. Battle-Tested" playoff debate, a "Structural Rebuild vs. Blue-Blood Decay" angle, or an "Out-of-Nowhere Heisman Campaign" angle - whichever the real data actually supports this week), exactly one micro-level segment (a schematic mismatch, a trap-game/look-ahead angle, or a hostile-environment angle - again, whichever the data supports), and exactly one personnel/coaching segment (a depth-chart "next man up" angle grounded in the real injuries/roster data, or a coaching-tenure angle if no injury applies). Skip an angle entirely rather than force one the data does not support.',
+    'Each of those three segments needs its own heading naming the angle and 3-6 lines of real back-and-forth between at least two different personas - not a monologue.',
+    'Also include a natural opening "game of the week" segment recapping the spotlighted game, and a short sign-off segment teasing what is next.',
+    'Apply the counter-narrative filter throughout: every positive storyline needs a paired real negative metric from the data.',
+    'helmetStickers: each of the 4 personas independently picks ONE standout TEAM from anywhere in the real data provided (the spotlighted team, a Top 25 team, or a team from otherNotableResultsThisWeek) - not necessarily the same team as each other, and not necessarily the spotlighted team. Use that team\'s real name/short/colors from the data. statLine is a short real stat line justifying the pick (e.g. "41-21, 512 total yds"). reason is 1-2 sentences in that persona\'s voice.',
+  ].join('\n');
+
+  const outputContractDescription =
+    'Return {"title": "GameDay Final", "segments": [...], "helmetStickers": [...]} exactly as described above. Each line/pick only needs personaId, not a speaker name field - that is added programmatically from personaId. Do not include a top25Ticker field - that is added separately.';
+
+  const { systemPrompt, userPrompt } = assembleNarrativePrompt({ sources, dataContext, artifactInstructions, outputContractDescription });
+  const result = await generateJSON({ systemPrompt, userPrompt, responseSchema: RECAP_SHOW_RESPONSE_SCHEMA });
+
+  return {
+    title: result.title,
+    segments: result.segments.map((segment) => ({
+      id: segment.id,
+      heading: segment.heading,
+      lines: segment.lines.map((line) => ({ personaId: line.personaId, speaker: PERSONA_SPEAKER_BY_ID[line.personaId], text: line.text })),
+    })),
+    helmetStickers: result.helmetStickers.map((sticker) => ({
+      personaId: sticker.personaId,
+      speaker: PERSONA_SPEAKER_BY_ID[sticker.personaId],
+      teamName: sticker.teamName,
+      teamShort: sticker.teamShort,
+      colors: sticker.colors,
+      statLine: sticker.statLine,
+      reason: sticker.reason,
+    })),
+  };
+}

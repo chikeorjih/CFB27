@@ -4,6 +4,30 @@ export async function openFranchise(filePath) {
   return FranchiseFile.create(filePath);
 }
 
+// The one place the "y<year>-wk<week>" snapshot ID format is defined -
+// snapshot.js and watch.js both need to produce/compare the exact same
+// string for the exact same save, so it lives here rather than being
+// duplicated in each.
+export function formatSnapshotId(year, week) {
+  return `y${year}-wk${String(week).padStart(2, '0')}`;
+}
+
+// Cheap peek at just the current season/week from a save file - reads only
+// the SeasonInfo table, none of the roster/game-log/team data snapshot.js
+// resolves. Used by the watcher to decide whether a file-save event
+// represents real weekly progression before running the full pipeline.
+export async function peekSeasonWeek(filePath) {
+  const franchise = await openFranchise(filePath);
+  const { records } = await readAll(franchise, 'SeasonInfo');
+  const seasonInfo = records[0];
+  if (!seasonInfo) throw new Error('SeasonInfo table not found or empty - cannot determine current week.');
+  return {
+    year: seasonInfo.CurrentYear,
+    week: seasonInfo.CurrentWeek,
+    snapshotId: formatSnapshotId(seasonInfo.CurrentYear, seasonInfo.CurrentWeek),
+  };
+}
+
 // Several table names are reused across many small (often capacity-1) embedded
 // structs in this file format alongside the one real data table. The real one
 // is always the largest-capacity match.
