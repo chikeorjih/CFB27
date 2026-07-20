@@ -72,7 +72,13 @@ export interface ThreePointTakeaway {
 }
 
 export interface TeamSpotlightGame {
-  opponent: { id: number; name: string | null };
+  opponent: {
+    id: number;
+    name: string | null;
+    short: string | null;
+    colors: TeamColors;
+    record: { wins: number; losses: number; ties: number } | null;
+  };
   isHome: boolean;
   result: 'W' | 'L' | 'T';
   score: { us: number; opponent: number; margin: number };

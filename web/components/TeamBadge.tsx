@@ -11,31 +11,51 @@ function initials(short: string, display: string): string {
     .toUpperCase();
 }
 
-const SIZE_PX = { sm: 32, md: 48, lg: 80, xl: 72 };
+const SIZE_PX = { sm: 32, md: 48, lg: 80, xl: 72, "2xl": 108 };
 
 export function TeamBadge({
   short,
   display,
   colors,
   size = "md",
+  pixels,
 }: {
   short: string;
   display: string;
   colors: TeamColors;
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "xl" | "2xl";
+  // Exact-pixel override for one-off scaling (e.g. the matchup banner's
+  // logos being tuned to a specific percentage) - takes precedence over
+  // `size`'s fixed steps without needing a new named size per tweak.
+  pixels?: number;
 }) {
-  // "xl" is exactly 1.5x "md" (48px -> 72px) - used in the Team Spotlight
-  // score banner, sized 50% bigger than the other size steps.
-  const dims = { sm: "h-8 w-8 text-xs", md: "h-12 w-12 text-sm", lg: "h-20 w-20 text-xl", xl: "h-[4.5rem] w-[4.5rem] text-lg" }[size];
+  // Each step is 1.5x the previous - "xl" 48px -> 72px, "2xl" 72px -> 108px
+  // (the Team Spotlight matchup banner's logos).
+  const dims = {
+    sm: "h-8 w-8 text-xs",
+    md: "h-12 w-12 text-sm",
+    lg: "h-20 w-20 text-xl",
+    xl: "h-[4.5rem] w-[4.5rem] text-lg",
+    "2xl": "h-[6.75rem] w-[6.75rem] text-2xl",
+  }[size];
+  const px = pixels ?? SIZE_PX[size];
   const primary = colors.primary ?? "#3a3f47";
   const secondary = colors.secondary ?? "#f4f2ee";
 
+  // EA's generic FCS placeholder opponents ("FCS Midwest", "FCS East", ...)
+  // aren't real programs, so ESPN's logo CDN has nothing to match - use a
+  // fixed local badge for any of them instead of falling through to the
+  // plain-initials badge below.
+  if (/^fcs/i.test(display) || /^fcs/i.test(short)) {
+    // eslint-disable-next-line @next/next/no-img-element -- matches the plain-<img> style used below for the same size/loading behavior
+    return <img src="/img/fcs.png" alt="FCS logo" width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px }} loading="lazy" />;
+  }
+
   // Hotlinked straight from ESPN's own CDN - never downloaded or stored by
-  // this app. Teams with no match (EA's placeholder opponents like "FCS
-  // Midwest") fall back to the generated initials badge below.
+  // this app. Teams with no match fall back to the generated initials badge
+  // below.
   const logo = getEspnLogo(display, short);
   if (logo) {
-    const px = SIZE_PX[size];
     // Intentionally a plain <img>, not next/image: next/image would proxy
     // and cache the bytes through our own server, and the whole point here
     // is hotlinking ESPN's CDN directly with nothing stored on our side.
@@ -45,8 +65,9 @@ export function TeamBadge({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center font-stat font-bold ${dims}`}
+      className={`flex shrink-0 items-center justify-center font-stat font-bold ${pixels ? "" : dims}`}
       style={{
+        ...(pixels ? { width: px, height: px } : {}),
         background: `linear-gradient(155deg, ${primary}, ${primary}cc)`,
         color: secondary,
         border: `2px solid ${secondary}55`,

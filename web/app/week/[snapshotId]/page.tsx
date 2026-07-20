@@ -28,12 +28,7 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
         {/* Team Spotlight and the Pundits Desk share one bordered container -
             two columns inside it (60% / 40%) rather than two separate cards. */}
         <section className="border border-border bg-surface">
-          <div
-            className="h-1.5 w-full"
-            style={{
-              background: `linear-gradient(90deg, ${teamSpotlight.team.colors.primary ?? "#333"}, ${teamSpotlight.team.colors.secondary ?? "#666"})`,
-            }}
-          />
+          <div className="h-[2px] w-full" style={{ background: teamSpotlight.team.colors.secondary ?? "#333" }} />
           <div className="grid grid-cols-1 items-start lg:grid-cols-[3fr_2fr] lg:divide-x lg:divide-border">
             <div className="relative min-w-0 lg:sticky lg:top-6">
               <Reveal>

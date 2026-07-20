@@ -114,6 +114,13 @@ function toHex(r, g, b) {
   return `#${[clamp(r), clamp(g), clamp(b)].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 }
 
+// EA's generic FCS placeholder opponents ("FCS Midwest", "FCS East", ...)
+// carry whatever arbitrary background color the save happens to assign -
+// forced to a fixed yellow instead so they match the fixed fcs.png badge
+// (see web/components/TeamBadge.tsx) used for these same teams.
+const FCS_PRIMARY_COLOR = '#facc15';
+const isFcsPlaceholder = (displayName) => /^fcs/i.test(displayName ?? '');
+
 function summarizeTeam(team, conferenceByTeamId, userTeamId) {
   if (!team) return null;
   return {
@@ -124,7 +131,7 @@ function summarizeTeam(team, conferenceByTeamId, userTeamId) {
       nickname: team.NickName,
     },
     colors: {
-      primary: toHex(team.TEAM_BACKGROUNDCOLORR, team.TEAM_BACKGROUNDCOLORG, team.TEAM_BACKGROUNDCOLORB),
+      primary: isFcsPlaceholder(team.DisplayName) ? FCS_PRIMARY_COLOR : toHex(team.TEAM_BACKGROUNDCOLORR, team.TEAM_BACKGROUNDCOLORG, team.TEAM_BACKGROUNDCOLORB),
       secondary: toHex(team.TEAM_BACKGROUNDCOLORR2, team.TEAM_BACKGROUNDCOLORG2, team.TEAM_BACKGROUNDCOLORB2),
     },
     conference: conferenceByTeamId.get(team.index) ?? null,
@@ -281,6 +288,10 @@ function buildTeamSpotlight(snap, teamsById, conferenceByTeamId) {
   const isHome = game.HomeTeamRef.rowNumber === snap.meta.userTeamId;
   const opponentId = isHome ? game.AwayTeamRef.rowNumber : game.HomeTeamRef.rowNumber;
   const opponent = teamsById.get(opponentId);
+  // Current-state summary (colors/record/short name) for the matchup banner
+  // - additive alongside the plain `name` string every existing consumer
+  // already reads, not a replacement for it.
+  const opponentSummary = summarizeTeam(opponent, conferenceByTeamId, snap.meta.userTeamId);
   const ourStatsRef = isHome ? game.HomeTeamStatCacheRef : game.AwayTeamStatCacheRef;
   const oppStatsRef = isHome ? game.AwayTeamStatCacheRef : game.HomeTeamStatCacheRef;
   const ourStats = ourStatsRef ? snap.teamStatsById.get(ourStatsRef.rowNumber) : null;
@@ -297,7 +308,13 @@ function buildTeamSpotlight(snap, teamsById, conferenceByTeamId) {
     team: teamSummary,
     week: game.SeasonWeek,
     game: {
-      opponent: { id: opponentId, name: opponent?.DisplayName ?? null },
+      opponent: {
+        id: opponentId,
+        name: opponent?.DisplayName ?? null,
+        short: opponentSummary?.name.short ?? null,
+        colors: opponentSummary?.colors ?? { primary: null, secondary: null },
+        record: opponentSummary?.record ?? null,
+      },
       isHome,
       result,
       score: { us: ourScore, opponent: oppScore, margin },

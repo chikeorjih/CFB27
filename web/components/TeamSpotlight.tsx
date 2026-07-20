@@ -1,7 +1,78 @@
-import type { TeamSpotlightData } from "@/lib/types";
+import type { TeamSpotlightData, TeamSummary } from "@/lib/types";
 import { formatPct, formatPossession, formatRecord, generateHeadline } from "@/lib/format";
 import { TeamBadge } from "./TeamBadge";
 import { TiltCard } from "./TiltCard";
+
+type BannerSide = {
+  short: string;
+  display: string;
+  colors: TeamSummary["colors"];
+  record: { wins: number; losses: number; ties: number } | null;
+};
+
+function BannerHalf({ side, gradientAngle }: { side: BannerSide; gradientAngle: number }) {
+  const primary = side.colors.primary ?? "#3a3f47";
+  return (
+    <div className="relative w-1/2 overflow-hidden" style={{ background: `linear-gradient(${gradientAngle}deg, ${primary}, ${primary}bb)` }}>
+      {/* Textured backdrop layered on at partial opacity with normal
+          (not mix-blend-mode) compositing - mix-blend-mode combined with
+          a 3D-transformed ancestor (this sits inside FlipCard's
+          preserve-3d flip) is a known cross-browser bug where the
+          "hidden" backface can incorrectly stay visible. Plain opacity
+          has no such interaction; the image is dark enough on its own
+          to still read as darkening/texturing the panel underneath. */}
+      <div
+        className="absolute inset-0 opacity-60"
+        style={{ backgroundImage: "url('/img/bkg.png')", backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }}
+      />
+    </div>
+  );
+}
+
+function BannerTeamColumn({ side }: { side: BannerSide }) {
+  return (
+    <div className="flex flex-1 flex-col items-center text-center">
+      <TeamBadge short={side.short} display={side.display} colors={side.colors} size="2xl" pixels={121} />
+      <div className="flex flex-col items-center">
+        <span className="font-stat text-[25.2px] font-bold uppercase tracking-wide text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
+          {side.short}
+        </span>
+        <span className="text-xs text-white/75">{side.record ? formatRecord(side.record) : "—"}</span>
+      </div>
+    </div>
+  );
+}
+
+// A broadcast-style "vs" matchup graphic in place of a plain logo/score row -
+// each half is tinted with that team's own primary color (a dark vignette
+// keeps the white text readable regardless of how light/dark either team's
+// color happens to be), with "VS" standing in for a network bug in the
+// middle. The actual final score already lives in the headline above this.
+// The away team always renders on the left, home team on the right, same as
+// a real broadcast graphic - not tied to which one is "my team." (The Team
+// Stats section below uses the same away/home order, computed once in
+// TeamSpotlight and passed down, so the two sections never disagree.)
+function MatchupBanner({ awaySide, homeSide }: { awaySide: BannerSide; homeSide: BannerSide }) {
+  return (
+    <div className="relative -mx-6 mt-4 overflow-hidden shadow-[0_12px_20px_-6px_rgba(0,0,0,0.3)] sm:-mx-8">
+      <div className="absolute inset-0 flex">
+        <BannerHalf side={awaySide} gradientAngle={120} />
+        <BannerHalf side={homeSide} gradientAngle={240} />
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-black/10 to-black/35" />
+
+      <div className="relative flex items-center justify-between px-4 py-6 sm:px-8 sm:py-8">
+        <BannerTeamColumn side={awaySide} />
+
+        <span className="font-headline shrink-0 px-4 text-2xl font-bold text-white/90 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)] sm:text-3xl">
+          VS
+        </span>
+
+        <BannerTeamColumn side={homeSide} />
+      </div>
+    </div>
+  );
+}
 
 function StatRow({ label, us, opp }: { label: string; us: string; opp: string }) {
   return (
@@ -49,6 +120,19 @@ export function TeamSpotlight({ data }: { data: TeamSpotlightData }) {
   const headline = generateHeadline(team.name.display, game);
   const resultColor = game.result === "W" ? "var(--color-good)" : game.result === "L" ? "var(--color-bad)" : "var(--color-info)";
 
+  // Away team on the left, home team on the right, throughout this whole
+  // card (the matchup banner and the Team Stats section below it) - not
+  // tied to which one is "my team."
+  const teamSide: BannerSide = { short: team.name.short, display: team.name.display, colors: team.colors, record: team.record };
+  const oppSide: BannerSide = {
+    short: game.opponent.short ?? "OPP",
+    display: game.opponent.name ?? "Opponent",
+    colors: game.opponent.colors,
+    record: game.opponent.record,
+  };
+  const [awaySide, homeSide] = game.isHome ? [oppSide, teamSide] : [teamSide, oppSide];
+  const [awayEfficiency, homeEfficiency] = game.isHome ? [game.opponentEfficiency, game.efficiency] : [game.efficiency, game.opponentEfficiency];
+
   return (
     <>
       <div className="p-6 sm:p-8 sm:pb-4">
@@ -64,23 +148,9 @@ export function TeamSpotlight({ data }: { data: TeamSpotlightData }) {
 
         <h1 className="font-headline text-balance text-3xl font-semibold leading-tight sm:text-4xl">{headline}</h1>
 
-        <div className="mt-4 flex items-center justify-between gap-4 py-2">
-          <div className="flex flex-col items-center gap-1.5 text-center">
-            <TeamBadge short={team.name.short} display={team.name.display} colors={team.colors} size="xl" />
-            <span className="max-w-[7rem] text-sm font-medium">{team.name.display}</span>
-          </div>
-          <div className="flex items-baseline gap-3 font-stat">
-            <span className="text-4xl font-bold tabular-nums sm:text-5xl">{game.score.us}</span>
-            <span className="text-xl text-muted">–</span>
-            <span className="text-4xl font-bold tabular-nums text-muted sm:text-5xl">{game.score.opponent}</span>
-          </div>
-          <div className="flex flex-col items-center gap-1.5 text-center">
-            <TeamBadge short={game.opponent.name?.slice(0, 4) ?? "OPP"} display={game.opponent.name ?? "Opponent"} colors={{ primary: null, secondary: null }} size="xl" />
-            <span className="max-w-[7rem] text-sm font-medium">{game.opponent.name}</span>
-          </div>
-        </div>
+        <MatchupBanner awaySide={awaySide} homeSide={homeSide} />
 
-        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-center text-xs text-muted">
+        <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-center text-xs text-muted">
           <span>{game.isHome ? "Home" : "Away"}</span>
           <span>·</span>
           <span>{formatRecord(team.record)} now</span>
@@ -105,28 +175,28 @@ export function TeamSpotlight({ data }: { data: TeamSpotlightData }) {
             card width - the numbers sit toward the middle, the rules
             don't stop short. */}
         <div className="mx-auto mb-1 flex max-w-lg items-center justify-between">
-          <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{team.name.short}</span>
+          <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{awaySide.short}</span>
           <h3 className="eyebrow text-[11px] text-muted">Team Stats</h3>
-          <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{game.opponent.name}</span>
+          <span className="max-w-[8rem] truncate text-xs font-medium text-muted">{homeSide.short}</span>
         </div>
-        <StatRow label="Total Yards" us={String(game.efficiency.totalYards ?? "—")} opp={String(game.opponentEfficiency.totalYards ?? "—")} />
-        <StatRow label="Total Passing" us={String(game.efficiency.passingYards ?? "—")} opp={String(game.opponentEfficiency.passingYards ?? "—")} />
-        <StatRow label="Total Rushing" us={String(game.efficiency.rushingYards ?? "—")} opp={String(game.opponentEfficiency.rushingYards ?? "—")} />
-        <StatRow label="Yards / Play" us={String(game.efficiency.yardsPerPlayProxy ?? "—")} opp={String(game.opponentEfficiency.yardsPerPlayProxy ?? "—")} />
+        <StatRow label="Total Yards" us={String(awayEfficiency.totalYards ?? "—")} opp={String(homeEfficiency.totalYards ?? "—")} />
+        <StatRow label="Total Passing" us={String(awayEfficiency.passingYards ?? "—")} opp={String(homeEfficiency.passingYards ?? "—")} />
+        <StatRow label="Total Rushing" us={String(awayEfficiency.rushingYards ?? "—")} opp={String(homeEfficiency.rushingYards ?? "—")} />
+        <StatRow label="Yards / Play" us={String(awayEfficiency.yardsPerPlayProxy ?? "—")} opp={String(homeEfficiency.yardsPerPlayProxy ?? "—")} />
         <StatRow
           label="Red Zone"
-          us={`${game.efficiency.redzoneTDs ?? 0}/${game.efficiency.redzoneAttempts ?? 0}`}
-          opp={`${game.opponentEfficiency.redzoneTDs ?? 0}/${game.opponentEfficiency.redzoneAttempts ?? 0}`}
+          us={`${awayEfficiency.redzoneTDs ?? 0}/${awayEfficiency.redzoneAttempts ?? 0}`}
+          opp={`${homeEfficiency.redzoneTDs ?? 0}/${homeEfficiency.redzoneAttempts ?? 0}`}
         />
-        <StatRow label="3rd Down" us={formatPct(game.efficiency.thirdDownPct)} opp={formatPct(game.opponentEfficiency.thirdDownPct)} />
-        <StatRow label="Possession" us={formatPossession(game.efficiency.possessionSeconds)} opp={formatPossession(game.opponentEfficiency.possessionSeconds)} />
-        <StatRow label="Sacks" us={String(game.efficiency.sacksFor ?? 0)} opp={String(game.opponentEfficiency.sacksFor ?? 0)} />
+        <StatRow label="3rd Down" us={formatPct(awayEfficiency.thirdDownPct)} opp={formatPct(homeEfficiency.thirdDownPct)} />
+        <StatRow label="Possession" us={formatPossession(awayEfficiency.possessionSeconds)} opp={formatPossession(homeEfficiency.possessionSeconds)} />
+        <StatRow label="Sacks" us={String(awayEfficiency.sacksFor ?? 0)} opp={String(homeEfficiency.sacksFor ?? 0)} />
         <StatRow
           label="Turnovers"
-          us={String(game.efficiency.giveaways ?? 0)}
-          opp={String(game.opponentEfficiency.giveaways ?? 0)}
+          us={String(awayEfficiency.giveaways ?? 0)}
+          opp={String(homeEfficiency.giveaways ?? 0)}
         />
-        <StatRow label="Penalties" us={`${game.efficiency.penalties ?? 0}-${game.efficiency.penaltyYards ?? 0}`} opp={`${game.opponentEfficiency.penalties ?? 0}-${game.opponentEfficiency.penaltyYards ?? 0}`} />
+        <StatRow label="Penalties" us={`${awayEfficiency.penalties ?? 0}-${awayEfficiency.penaltyYards ?? 0}`} opp={`${homeEfficiency.penalties ?? 0}-${homeEfficiency.penaltyYards ?? 0}`} />
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <TakeawayColumn title="The Good" items={game.threePointTakeaway.good} accent="var(--color-good)" />
