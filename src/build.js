@@ -3,6 +3,7 @@ import path from 'node:path';
 import { buildPunditTakes } from './build/pundits.js';
 import { buildRecapShow } from './build/recapShow.js';
 import { buildGamedayPreview, buildBigGameOfTheWeek, buildPreviewScript, buildMatchupPicks } from './build/gamedayPreview.js';
+import { buildNationalStories } from './build/nationalStories.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -661,6 +662,15 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
 
   const top25 = buildTop25(Team, conferenceByTeamId, meta.userTeamId);
   await writeJson(path.join(weekOutDir, 'top25.json'), { generatedAt, snapshotId: meta.snapshotId, ...top25 });
+
+  // On10 national stories - grounded in the Top 25 board only (the one
+  // genuinely league-wide data this tool has), see src/build/nationalStories.js.
+  const nationalStories = buildNationalStories({ seedBase: meta.snapshotId, top25 });
+  await writeJsonUnlessLlmGenerated(weekOutDir, 'national-stories', 'nationalStories', narrativeMeta, {
+    generatedAt,
+    snapshotId: meta.snapshotId,
+    stories: nationalStories,
+  });
 
   const teamSpotlight = buildTeamSpotlight(snap, teamsById, conferenceByTeamId);
   await writeJson(path.join(weekOutDir, 'team-spotlight.json'), { generatedAt, snapshotId: meta.snapshotId, ...teamSpotlight });

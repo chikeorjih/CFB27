@@ -4,6 +4,7 @@ import path from 'node:path';
 import { generatePunditTakesLLM } from './build/pundits.js';
 import { generateRecapShowLLM } from './build/recapShow.js';
 import { generateGamedayPreviewLLM } from './build/gamedayPreview.js';
+import { generateNationalStoriesLLM } from './build/nationalStories.js';
 import { buildDataContext } from './build/llm/promptContext.js';
 import { loadNarrativeSources } from './build/llm/promptAssembly.js';
 import { LlmNotConfiguredError } from './build/llm/index.js';
@@ -80,6 +81,15 @@ const ARTIFACTS = [
       // otherGames and pickTally are pure formatting/derived from already-
       // real data (see src/build.js), not narrative - keep them untouched.
       return { ...existing, picks: result.picks, script: result.script, bigGame: result.bigGame };
+    },
+  },
+  {
+    key: 'nationalStories',
+    file: 'national-stories',
+    async generate({ sources, dataContext, weekDir }) {
+      const stories = await generateNationalStoriesLLM({ sources, dataContext });
+      const existing = await loadJson(weekDir, 'national-stories');
+      return { ...existing, stories };
     },
   },
 ];

@@ -54,7 +54,6 @@ function PunditCard({ take, teamName, onOpen }: { take: PunditTake; teamName: st
         style={{ "--pundit-color": take.colors.primary } as React.CSSProperties}
         className="group flex w-full cursor-pointer flex-col overflow-hidden border border-border bg-surface-raised text-left transition-colors duration-150 hover:border-[var(--pundit-color)] hover:shadow-lg hover:shadow-black/30 focus-visible:border-[var(--pundit-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pundit-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
-        <div className="h-1 shrink-0 transition-[height] duration-150 group-hover:h-1.5" style={{ background: take.colors.primary }} />
         {/* Fixed, non-stretching height so all four cards land on the exact
             same size regardless of grid row or how much text a given week's
             take happens to generate - the two variable-length fields (quote,

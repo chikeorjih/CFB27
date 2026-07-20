@@ -1,28 +1,23 @@
-import { getManifest, getPlayerSpotlight, getPundits, getTeamReport, getTeamSpotlight, getTop25 } from "@/lib/data";
-import { generateTeamReport } from "@/lib/teamReport";
+import { getManifest, getPlayerSpotlight, getPundits, getTeamSpotlight, getTop25 } from "@/lib/data";
 import { getStudioImage } from "@/lib/studioImage";
 import { TeamSpotlight } from "@/components/TeamSpotlight";
 import { BoxScore } from "@/components/BoxScore";
 import { FlipCard } from "@/components/FlipCard";
-import { PlayerSpotlight } from "@/components/PlayerSpotlight";
 import { Top25Board } from "@/components/Top25Board";
 import { PunditsPanel } from "@/components/PunditsPanel";
-import { TeamReportArticle } from "@/components/TeamReportArticle";
 import { Reveal } from "@/components/Reveal";
 
 export default async function WeekPage({ params }: { params: Promise<{ snapshotId: string }> }) {
   const { snapshotId } = await params;
   const manifest = await getManifest();
 
-  const [top25, teamSpotlight, playerSpotlight, teamReport, pundits] = await Promise.all([
+  const [top25, teamSpotlight, playerSpotlight, pundits] = await Promise.all([
     getTop25(snapshotId),
     getTeamSpotlight(snapshotId),
     getPlayerSpotlight(snapshotId),
-    getTeamReport(snapshotId),
     getPundits(snapshotId),
   ]);
 
-  const reportProse = generateTeamReport(teamSpotlight, teamReport, playerSpotlight, top25);
   const viewed = manifest.availableSnapshots.find((w) => w.snapshotId === snapshotId)!;
   const weekNumber = (viewed.gameWeek ?? viewed.week) + 1;
   const studioImage = getStudioImage(weekNumber);
@@ -56,27 +51,8 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
 
       <main className="flex w-full flex-1 flex-col gap-6 px-6 py-6 lg:px-10">
         <Reveal>
-          <TeamReportArticle
-            teamName={teamSpotlight.team.name.display}
-            nickname={teamSpotlight.team.name.nickname}
-            colors={teamSpotlight.team.colors}
-            prose={reportProse}
-            report={teamReport}
-          />
+          <Top25Board data={top25} />
         </Reveal>
-
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_1.1fr]">
-          <div className="min-w-0 lg:sticky lg:top-6">
-            <Reveal>
-              <PlayerSpotlight data={playerSpotlight} />
-            </Reveal>
-          </div>
-          <div className="min-w-0">
-            <Reveal delay={0.15}>
-              <Top25Board data={top25} />
-            </Reveal>
-          </div>
-        </div>
       </main>
       <footer className="border-t border-border px-6 py-6 text-center text-xs text-muted">
         Generated {new Date(teamSpotlight.generatedAt).toLocaleString()} · snapshot {snapshotId}

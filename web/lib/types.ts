@@ -316,6 +316,20 @@ export interface RecapShowData {
   top25Ticker: Top25TickerGame[];
 }
 
+export interface NationalStory {
+  id: string;
+  category: string;
+  headline: string;
+  teaser: string;
+  body: string[];
+}
+
+export interface NationalStoriesData {
+  generatedAt: string;
+  snapshotId: string;
+  stories: NationalStory[];
+}
+
 export interface Manifest {
   generatedAt: string;
   currentSnapshot: { snapshotId: string; seasonYear: number; week: number };

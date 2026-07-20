@@ -10,11 +10,21 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
   const pathname = usePathname();
   const isGameday = pathname?.endsWith("/gameday") ?? false;
   const isPreview = pathname?.endsWith("/gameday-preview") ?? false;
+  const isRivalsSports = pathname?.endsWith("/rivals-sports") ?? false;
 
   const tabs = [
-    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview },
+    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview && !isRivalsSports },
     { label: "Gameday Final", href: `/week/${snapshotId}/gameday`, active: isGameday },
     { label: "Gameday Preview", href: `/week/${snapshotId}/gameday-preview`, active: isPreview },
+    {
+      label: (
+        <>
+          On<span className="ml-1 rounded bg-gray-300 px-0.5 py-0.5 text-[10px] normal-case text-black">10</span>
+        </>
+      ),
+      href: `/week/${snapshotId}/rivals-sports`,
+      active: isRivalsSports,
+    },
   ];
 
   return (
@@ -24,7 +34,7 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
           <Link
             key={tab.href}
             href={tab.href}
-            className={`border-b-2 px-4 py-2.5 font-stat text-xs font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40 ${
+            className={`inline-flex items-center border-b-2 px-4 py-2.5 font-stat text-xs font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/40 ${
               tab.active ? "border-foreground text-foreground" : "border-transparent text-muted hover:text-foreground"
             }`}
           >

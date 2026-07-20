@@ -1,5 +1,7 @@
-import type { TeamReportData } from "@/lib/types";
+import type { NationalStory, PlayerSpotlightData, TeamReportData } from "@/lib/types";
 import type { TeamReportProse } from "@/lib/teamReport";
+import { PlayerSpotlight } from "./PlayerSpotlight";
+import { NationalStories } from "./NationalStories";
 
 const SECTION_LABELS = ["The Recap", "On The Trail", "Looking Ahead"] as const;
 
@@ -24,12 +26,16 @@ export function TeamReportArticle({
   colors,
   prose,
   report,
+  playerSpotlight,
+  nationalStories,
 }: {
   teamName: string;
   nickname: string | null;
   colors: { primary: string | null; secondary: string | null };
   prose: TeamReportProse;
   report: TeamReportData;
+  playerSpotlight: PlayerSpotlightData;
+  nationalStories: NationalStory[];
 }) {
   const paragraphs = [prose.recap, prose.recruiting, prose.outlook];
   const today = new Date(report.generatedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
@@ -39,8 +45,11 @@ export function TeamReportArticle({
     <section className="@container overflow-hidden border border-border bg-surface">
       <div className="h-1" style={{ background: colors.primary ?? "#333" }} />
       {/* Container query (not viewport) - matches PunditsPanel's rail/mobile
-          behavior: only splits into article + stat rail when genuinely wide. */}
-      <div className="grid gap-8 p-6 @lg:p-8 @2xl:grid-cols-[minmax(0,42rem)_15rem]">
+          behavior: only splits into article + stat rail when genuinely wide.
+          The rail is a flexible 1fr (not a fixed 15rem) so it fills whatever
+          room is left next to the capped-width article instead of leaving
+          dead space on wide screens. */}
+      <div className="grid gap-8 p-6 @lg:p-8 @2xl:grid-cols-[minmax(0,42rem)_minmax(15rem,1fr)]">
         <div>
           <span className="eyebrow text-[11px]" style={{ color: colors.primary ?? undefined }}>
             {deskName} · Beat Report
@@ -63,6 +72,8 @@ export function TeamReportArticle({
         </div>
 
         <aside className="@2xl:border-l @2xl:border-border @2xl:pl-6">
+          <NationalStories stories={nationalStories} />
+
           <p className="eyebrow mb-1 text-[10px] text-muted">Recruiting Class</p>
           <SidebarStat
             label="National Rank"
@@ -95,6 +106,10 @@ export function TeamReportArticle({
               </p>
             </div>
           )}
+
+          <div className="mt-6 border-t border-border pt-4">
+            <PlayerSpotlight data={playerSpotlight} compact />
+          </div>
         </aside>
       </div>
     </section>
