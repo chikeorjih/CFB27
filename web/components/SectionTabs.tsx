@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { OnLogo } from "./OnLogo";
 
 // Layouts don't re-render on navigation, so the active-tab check needs a
 // client-side pathname read (per Next's own guidance for active nav links
@@ -17,11 +18,7 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
     { label: "Gameday Final", href: `/week/${snapshotId}/gameday`, active: isGameday },
     { label: "Gameday Preview", href: `/week/${snapshotId}/gameday-preview`, active: isPreview },
     {
-      label: (
-        <>
-          On<span className="ml-1 rounded bg-gray-300 px-0.5 py-0.5 text-[10px] normal-case text-black">10</span>
-        </>
-      ),
+      label: <OnLogo />,
       href: `/week/${snapshotId}/rivals-sports`,
       active: isRivalsSports,
     },

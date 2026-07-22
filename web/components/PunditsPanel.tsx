@@ -45,20 +45,51 @@ function Avatar({ take, size = "md" }: { take: PunditTake; size?: "md" | "lg" })
   );
 }
 
+// TiltCard keeps a persistent 3D transform on this button's parent (even at
+// rest, for the perspective tilt), and live backdrop-filter sampling through
+// a 3D-transformed ancestor is a known Firefox gap where it silently renders
+// as if unblurred - Chrome/Safari render it fine. Detected client-side after
+// mount (no reliable CSS-only way to target just the broken case) so only
+// Firefox pays for the pre-blurred fallback layer; everyone else keeps the
+// live backdrop-blur.
+function useIsFirefox(): boolean {
+  const [isFirefox, setIsFirefox] = useState(false);
+  useEffect(() => {
+    // One-time client-only browser sniff, deliberately starting from a fixed
+    // SSR-safe default (false) and flipping after mount rather than a lazy
+    // useState initializer - the latter would read `navigator` during the
+    // server render pass too and cause a hydration mismatch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
+    setIsFirefox(/firefox/i.test(navigator.userAgent));
+  }, []);
+  return isFirefox;
+}
+
 function PunditCard({ take, teamName, onOpen }: { take: PunditTake; teamName: string; onOpen: (rect: DOMRect) => void }) {
+  const isFirefox = useIsFirefox();
   return (
     <TiltCard intensity={10}>
       <button
         type="button"
         onClick={(e) => onOpen(e.currentTarget.getBoundingClientRect())}
         style={{ "--pundit-color": take.colors.primary } as React.CSSProperties}
-        className="group flex w-full cursor-pointer flex-col overflow-hidden border border-border bg-surface-raised text-left transition-colors duration-150 hover:border-[var(--pundit-color)] hover:shadow-lg hover:shadow-black/30 focus-visible:border-[var(--pundit-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pundit-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className={`group relative flex w-full cursor-pointer flex-col overflow-hidden border border-white/15 border-t-gray-600 text-left shadow-lg shadow-black/40 transition-colors duration-150 hover:border-[var(--pundit-color)] hover:shadow-xl hover:shadow-black/50 focus-visible:border-[var(--pundit-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pundit-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${isFirefox ? "" : "bg-black/20 backdrop-blur-xl"}`}
       >
+        {isFirefox && (
+          <>
+            <div
+              className="pointer-events-none absolute inset-0 scale-110"
+              style={{ backgroundImage: "url('/img/studiobkg.png')", backgroundSize: "cover", backgroundPosition: "center", filter: "blur(12px)" }}
+            />
+            <div className="pointer-events-none absolute inset-0 bg-black/45" />
+          </>
+        )}
+
         {/* Fixed, non-stretching height so all four cards land on the exact
             same size regardless of grid row or how much text a given week's
             take happens to generate - the two variable-length fields (quote,
             take) are clamped so they never grow past this box. */}
-        <div className="flex h-[26rem] flex-col overflow-hidden p-5">
+        <div className="relative flex h-[26rem] flex-col overflow-hidden p-5">
           <div className="flex shrink-0 items-center gap-3">
             <Avatar take={take} />
             <div className="min-w-0">
@@ -66,7 +97,7 @@ function PunditCard({ take, teamName, onOpen }: { take: PunditTake; teamName: st
             </div>
           </div>
 
-          <p className="mt-4 line-clamp-2 shrink-0 text-xs italic leading-snug text-muted">&ldquo;{take.weekRecap}&rdquo;</p>
+          <p className="mt-4 line-clamp-4 shrink-0 text-xs italic leading-snug text-muted">&ldquo;{take.weekRecap}&rdquo;</p>
 
           <p className="eyebrow mt-3 shrink-0 text-[10px]" style={{ color: take.colors.primary }}>
             On {teamName}
@@ -198,6 +229,8 @@ function PunditModal({
             </button>
           </div>
 
+          <p className="mt-6 text-base italic leading-relaxed text-muted">&ldquo;{take.weekRecap}&rdquo;</p>
+
           {take.memory && (
             <div className="mt-6 border border-border/60 bg-surface-raised p-4">
               <p className="eyebrow mb-1 text-[10px] text-muted">Last Week, {firstName(take.name)} Said</p>
@@ -276,12 +309,12 @@ export function PunditsPanel({
   }, [selected]);
 
   return (
-    <div className="@container">
+    <div className="@container flex h-full flex-col">
       {/* Studio hero photo - flush against the panel's own edges (no padding
           or margin), sized to roughly a quarter of the panel's height. Both
           this and the header below link through to the (still-empty)
           Gameday page for this week. */}
-      <Link href={gamedayHref} className="group relative block h-40 w-full overflow-hidden">
+      <Link href={gamedayHref} className="group relative block h-40 w-full shrink-0 overflow-hidden">
         <Image src={studioImage} alt="Gameday Crew" fill priority className="object-cover object-[50%_38%] transition-transform duration-300 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, 100vw" />
         <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/50 group-hover:opacity-100">
           <span className="eyebrow flex items-center gap-1.5 text-xs text-white">
@@ -291,21 +324,66 @@ export function PunditsPanel({
         </div>
       </Link>
 
-      <div className="flex items-center justify-between border-b border-border px-6 py-4">
-        <Link href={gamedayHref} className="group flex items-center gap-2">
-          <h2 className="font-headline text-xl font-semibold transition-colors group-hover:text-foreground/70">Gameday Crew</h2>
-          <span className="text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100">→</span>
-        </Link>
-        <span className="eyebrow text-[11px] text-muted">Weekly Roundtable</span>
+      <div className="relative shrink-0 border-b border-t-1 border-border border-t-gray-400 px-6 py-4">
+        {/* Own blurred studio background, same glassy treatment as the
+            pundit cards - a plain `filter: blur()` on this layer's own
+            background image rather than backdrop-filter, since (unlike the
+            cards, which sample the shared image sitting behind them in the
+            grid below) there's nothing worth sampling directly behind this
+            row, so a live backdrop blur would just show empty page bg. */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div
+            className="absolute inset-0 scale-110"
+            style={{ backgroundImage: "url('/img/studiobkg.png')", backgroundSize: "cover", backgroundPosition: "center", filter: "blur(8px)" }}
+          />
+          <div className="absolute inset-0 bg-black/55" />
+        </div>
+
+        <div className="relative flex items-center justify-between">
+          <Link href={gamedayHref} className="group flex items-center gap-2">
+            {/* Engraved-in-glass look: a dark shadow shifted up (the recess's
+                far wall blocking light from above) plus a faint light
+                highlight shifted down (the near wall catching it), the
+                inverse of a normal raised/embossed text shadow. */}
+            <h2
+              className="font-headline text-xl font-semibold text-white/85 transition-colors group-hover:text-foreground/70"
+              style={{ textShadow: "0 -1px 1px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.2)" }}
+            >
+              Gameday Crew
+            </h2>
+            <span className="text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100">→</span>
+          </Link>
+          <span className="eyebrow text-[11px] text-muted">Weekly Roundtable</span>
+        </div>
+
+        {/* Drop shadow spilling onto the card grid below - a z-indexed
+            overlay extending past this row's own bottom edge (not clipped
+            by the background layer's own overflow-hidden above, and not
+            this row's own box-shadow, which would paint behind the grid's
+            background instead of over it) so it stays visible on top of
+            the grid's studio background and the cards themselves. */}
+        <div className="pointer-events-none absolute inset-x-0 top-full z-20 h-5 bg-gradient-to-b from-black/65 to-transparent" />
       </div>
 
-      {/* Container query (not viewport) - this panel lives in a narrow rail
-          on desktop and full-width when stacked on mobile, so its column
-          count should track its own rendered width, not screen size. */}
-      <div className="grid gap-4 p-6 @sm:grid-cols-2 @2xl:grid-cols-4">
-        {takes.map((take) => (
-          <PunditCard key={take.id} take={take} teamName={teamName} onOpen={(rect) => openCard(take.id, rect)} />
-        ))}
+      {/* Studio photo as the backdrop behind the card grid (visible in the
+          gaps/padding around the still-solid gray cards), darkened with a
+          scrim so it reads as atmosphere rather than competing with the
+          cards themselves. */}
+      <div className="relative flex-1">
+        <div
+          className="pointer-events-none absolute inset-0 bg-cover bg-center"
+          style={{ backgroundImage: "url('/img/studiobkg.png')" }}
+        />
+        <div className="pointer-events-none absolute inset-0 bg-black/30" />
+
+        {/* Container query (not viewport) - this panel lives in a narrow rail
+            on desktop and full-width when stacked on mobile, so its column
+            count should track its own rendered width, not screen size. */}
+        <div className="relative grid gap-4 p-6 @sm:grid-cols-2 @2xl:grid-cols-4">
+          {takes.map((take) => (
+            <PunditCard key={take.id} take={take} teamName={teamName} onOpen={(rect) => openCard(take.id, rect)} />
+          ))}
+        </div>
       </div>
       {selected &&
         createPortal(

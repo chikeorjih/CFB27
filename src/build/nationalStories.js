@@ -12,10 +12,11 @@ function formatRecord(record) {
   return record.ties ? `${record.wins}-${record.losses}-${record.ties}` : `${record.wins}-${record.losses}`;
 }
 
-// Picks three distinct ranked teams to build stories around - a riser, a
-// faller, and an unbeaten team - each falling back to a sensible alternate
-// if this week's board doesn't have one (e.g. week 1 has no movement data
-// yet), and never reusing a team already claimed by an earlier angle.
+// Picks six distinct ranked teams to build stories around - a riser, a
+// faller, an unbeaten team, a top offense, a top defense, and a blue-blood
+// by prestige - each falling back to a sensible alternate if this week's
+// board doesn't have one (e.g. week 1 has no movement data yet), and never
+// reusing a team already claimed by an earlier angle.
 function pickStoryTeams(top25) {
   const used = new Set();
   function take(candidates) {
@@ -28,16 +29,22 @@ function pickStoryTeams(top25) {
   const risers = [...top25.teams].filter((e) => e.movement != null && e.movement > 0).sort((a, b) => b.movement - a.movement);
   const fallers = [...top25.teams].filter((e) => e.movement != null && e.movement < 0).sort((a, b) => a.movement - b.movement);
   const unbeaten = byRank.filter((e) => e.team.record.losses === 0 && e.team.record.wins > 0);
+  const byOffense = [...top25.teams].filter((e) => e.team.ratings.offense != null).sort((a, b) => b.team.ratings.offense - a.team.ratings.offense);
+  const byDefense = [...top25.teams].filter((e) => e.team.ratings.defense != null).sort((a, b) => b.team.ratings.defense - a.team.ratings.defense);
+  const byPrestige = [...top25.teams].filter((e) => e.team.prestige.rank != null).sort((a, b) => a.team.prestige.rank - b.team.prestige.rank);
 
   const riser = take(risers) ?? take(byRank);
   const faller = take(fallers) ?? take([...byRank].reverse());
   const unbeatenPick = take(unbeaten) ?? take(byRank);
+  const offensePick = take(byOffense) ?? take(byRank);
+  const defensePick = take(byDefense) ?? take(byRank);
+  const prestigePick = take(byPrestige) ?? take(byRank);
 
-  return { riser, faller, unbeatenPick };
+  return { riser, faller, unbeatenPick, offensePick, defensePick, prestigePick };
 }
 
 export function buildNationalStories({ seedBase, top25 }) {
-  const { riser, faller, unbeatenPick } = pickStoryTeams(top25);
+  const { riser, faller, unbeatenPick, offensePick, defensePick, prestigePick } = pickStoryTeams(top25);
   const stories = [];
 
   if (riser) {
@@ -109,6 +116,66 @@ export function buildNationalStories({ seedBase, top25 }) {
     });
   }
 
+  if (offensePick) {
+    const t = offensePick.team;
+    stories.push({
+      id: `offense-${t.id}`,
+      category: 'Efficiency vs. Usage Analysis',
+      headline: `${t.name.display} Is Impossible to Slow Down`,
+      teaser: pick(`${seedBase}-offense-teaser`, [
+        `No unit in the country is putting up bigger numbers.`,
+        `Defenses simply don't have an answer right now.`,
+      ]),
+      body: [
+        `${t.name.display} carries the top offensive rating among this week's ranked teams, a big reason they're No. ${offensePick.rank} at ${formatRecord(t.record)}.`,
+        pick(`${seedBase}-offense-body`, [
+          'A unit this explosive changes the math for every defensive coordinator on the schedule.',
+          "It's the kind of firepower that keeps a team in games even on an off night defensively.",
+        ]),
+      ],
+    });
+  }
+
+  if (defensePick) {
+    const t = defensePick.team;
+    stories.push({
+      id: `defense-${t.id}`,
+      category: 'Predictive Matchup Previews',
+      headline: `${t.name.display}'s Defense Is the Best in the Country`,
+      teaser: pick(`${seedBase}-defense-teaser`, [
+        `Good luck finding room to operate against this front.`,
+        `Nobody is moving the ball on this group.`,
+      ]),
+      body: [
+        `${t.name.display} carries the top defensive rating among this week's ranked teams, backing up a No. ${defensePick.rank} ranking at ${formatRecord(t.record)}.`,
+        pick(`${seedBase}-defense-body`, [
+          'Championship runs are built on fronts like this one - opposing offenses are earning every single yard.',
+          "That kind of defensive floor is exactly what keeps a team alive when the offense has an off day.",
+        ]),
+      ],
+    });
+  }
+
+  if (prestigePick) {
+    const t = prestigePick.team;
+    stories.push({
+      id: `prestige-${t.id}`,
+      category: 'Carousel Risk Assessment',
+      headline: `${t.name.display} Still Carries the Sport's Biggest Name`,
+      teaser: pick(`${seedBase}-prestige-teaser`, [
+        `The expectations never get smaller at a place like this.`,
+        `Blue-blood standards don't come with an off year built in.`,
+      ]),
+      body: [
+        `${t.name.display} enters the week No. ${prestigePick.rank} in the country at ${formatRecord(t.record)}, carrying one of the sport's highest prestige ratings.`,
+        pick(`${seedBase}-prestige-body`, [
+          'That kind of standing buys goodwill, but it also means anything short of contending gets scrutinized fast.',
+          "Programs at this level are measured against championships, not just a good record."
+        ]),
+      ],
+    });
+  }
+
   return stories;
 }
 
@@ -137,12 +204,12 @@ function storiesResponseSchema() {
 
 export async function generateNationalStoriesLLM({ sources, dataContext }) {
   const artifactInstructions = [
-    'Write exactly 3 short national college football stories for the "On10" page - each a standalone article (headline, one-sentence teaser, and a 2-4 short-paragraph body), NOT pundit dialogue and not addressed to a reader by name.',
-    'Prefer angles this data actually supports: Top 25 ranking movement (a riser or a faller), an unbeaten-team spotlight, program/coaching-prestige framing, or the user\'s own team\'s real recruiting class if it\'s genuinely notable. Do not force an angle - like a specific recruit, player attribute, or coaching-tree detail - the data does not contain.',
-    'Vary the 3 stories - do not write three versions of the same angle, and do not write about the same team twice.',
+    'Write exactly 6 short national college football stories for the "On10" page - each a standalone article (headline, one-sentence teaser, and a 2-4 short-paragraph body), NOT pundit dialogue and not addressed to a reader by name.',
+    'Prefer angles this data actually supports: Top 25 ranking movement (risers/fallers), an unbeaten-team spotlight, a top-offense or top-defense spotlight (team ratings), blue-blood/program-prestige framing, or the user\'s own team\'s real recruiting class if it\'s genuinely notable. Do not force an angle - like a specific recruit, player attribute, or coaching-tree detail - the data does not contain.',
+    'Vary all 6 stories - do not write two versions of the same angle, and do not write about the same team twice.',
   ].join('\n');
 
-  const outputContractDescription = 'Return {"stories": [...]} - an array of exactly 3 objects: {"category": "...", "headline": "...", "teaser": "...", "body": ["paragraph 1", "paragraph 2", ...]}.';
+  const outputContractDescription = 'Return {"stories": [...]} - an array of exactly 6 objects: {"category": "...", "headline": "...", "teaser": "...", "body": ["paragraph 1", "paragraph 2", ...]}.';
 
   const { systemPrompt, userPrompt } = assembleBeatWritingPrompt({ sources, dataContext, artifactInstructions, outputContractDescription });
   const result = await generateJSON({ systemPrompt, userPrompt, responseSchema: storiesResponseSchema() });

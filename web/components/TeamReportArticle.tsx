@@ -1,7 +1,7 @@
 import type { NationalStory, PlayerSpotlightData, TeamReportData } from "@/lib/types";
-import type { TeamReportProse } from "@/lib/teamReport";
 import { PlayerSpotlight } from "./PlayerSpotlight";
 import { NationalStories } from "./NationalStories";
+import { OnLogo } from "./OnLogo";
 
 const SECTION_LABELS = ["The Recap", "On The Trail", "Looking Ahead"] as const;
 
@@ -24,7 +24,6 @@ export function TeamReportArticle({
   teamName,
   nickname,
   colors,
-  prose,
   report,
   playerSpotlight,
   nationalStories,
@@ -32,26 +31,31 @@ export function TeamReportArticle({
   teamName: string;
   nickname: string | null;
   colors: { primary: string | null; secondary: string | null };
-  prose: TeamReportProse;
   report: TeamReportData;
   playerSpotlight: PlayerSpotlightData;
   nationalStories: NationalStory[];
 }) {
-  const paragraphs = [prose.recap, prose.recruiting, prose.outlook];
+  const paragraphs = [report.article.recap, report.article.recruiting, report.article.outlook];
   const today = new Date(report.generatedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
   const deskName = nickname ? `${nickname} Insider` : `${teamName} Insider`;
+
+  // Missouri's primary color is EA's near-black, which reads poorly as the
+  // top spotlight badge's fill - swap primary/secondary here only (not the
+  // masthead bar above) so the badge stays legible without touching every
+  // other team's correctly-matched primary color.
+  const spotlightColors = teamName === "Missouri" ? { primary: colors.secondary, secondary: colors.primary } : colors;
 
   return (
     <section className="@container overflow-hidden border border-border bg-surface">
       <div className="h-1" style={{ background: colors.primary ?? "#333" }} />
       {/* Container query (not viewport) - matches PunditsPanel's rail/mobile
           behavior: only splits into article + stat rail when genuinely wide.
-          The rail is a flexible 1fr (not a fixed 15rem) so it fills whatever
-          room is left next to the capped-width article instead of leaving
-          dead space on wide screens. */}
-      <div className="grid gap-8 p-6 @lg:p-8 @2xl:grid-cols-[minmax(0,42rem)_minmax(15rem,1fr)]">
+          The article column is a fixed 60% of the container, rail takes the
+          remaining 40%. */}
+      <div className="grid gap-8 p-6 @lg:p-8 @2xl:grid-cols-[60%_1fr]">
         <div>
-          <span className="eyebrow text-[11px]" style={{ color: colors.primary ?? undefined }}>
+          <OnLogo large className="block text-foreground" />
+          <span className="eyebrow mt-3 block text-[11px] text-muted">
             {deskName} · Beat Report
           </span>
           <h2 className="font-headline mt-2 text-2xl font-semibold leading-tight @lg:text-3xl">
@@ -62,12 +66,14 @@ export function TeamReportArticle({
           <div className="mt-6 space-y-6">
             {paragraphs.map((text, i) => (
               <div key={i}>
-                <p className="eyebrow mb-1.5 text-[10px]" style={{ color: colors.primary ?? undefined }}>
-                  {SECTION_LABELS[i]}
-                </p>
-                <p className="text-[1.05rem] leading-relaxed text-foreground/95">{text}</p>
+                <p className="eyebrow mb-1.5 text-[10px] text-muted">{SECTION_LABELS[i]}</p>
+                <p className="text-[0.95rem] leading-relaxed text-foreground/95">{text}</p>
               </div>
             ))}
+          </div>
+
+          <div className="mt-6 border-t border-border pt-4">
+            <PlayerSpotlight data={playerSpotlight} compact colors={spotlightColors} />
           </div>
         </div>
 
@@ -106,10 +112,6 @@ export function TeamReportArticle({
               </p>
             </div>
           )}
-
-          <div className="mt-6 border-t border-border pt-4">
-            <PlayerSpotlight data={playerSpotlight} compact />
-          </div>
         </aside>
       </div>
     </section>

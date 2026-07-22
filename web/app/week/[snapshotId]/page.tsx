@@ -35,10 +35,22 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
                 <FlipCard front={<TeamSpotlight data={teamSpotlight} />} back={<BoxScore data={teamSpotlight} playerSpotlight={playerSpotlight} />} />
               </Reveal>
             </div>
-            <div className="min-w-0 bg-surface">
-              <Reveal delay={0.15}>
+            {/* self-stretch overrides the row's items-start so this column
+                matches the (usually taller) Team Spotlight column's height,
+                and flex-col + Reveal's flex-1 lets PunditsPanel's own
+                background fill that extra height instead of stopping short
+                partway down with plain panel background below it. */}
+            <div className="relative flex min-w-0 flex-col self-stretch bg-surface">
+              <Reveal delay={0.15} className="flex min-h-0 flex-1 flex-col">
                 <PunditsPanel takes={pundits.takes} teamName={teamSpotlight.team.name.display} studioImage={studioImage} snapshotId={snapshotId} />
               </Reveal>
+              {/* Left shadow so the Team Spotlight column reads as casting a
+                  shadow onto this whole panel, not just a plain divider line -
+                  an overlay (not this div's own box-shadow, which paints
+                  behind its children and would be hidden under the hero
+                  photo and pundit cards) so it stays visible over everything
+                  in this column, studio backgrounds included. */}
+              <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 bg-gradient-to-r from-black/70 via-black/25 to-transparent" />
             </div>
           </div>
         </section>

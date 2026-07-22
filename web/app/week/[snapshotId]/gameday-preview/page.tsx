@@ -188,7 +188,7 @@ export default async function GamedayPreviewPage({ params }: { params: Promise<{
           </Reveal>
 
           <Reveal delay={0.15} className="flex h-full min-w-0 flex-col">
-            <div className="flex h-full flex-col bg-black/35 p-6 backdrop-blur-[2px]">
+            <div className="flex h-full flex-col border-l border-white/10 bg-white/10 p-6 backdrop-blur-[80px]">
               <p className="eyebrow text-white/70">Around the Country</p>
               <h2 className="font-headline mt-1 text-2xl font-semibold text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">Other Big Games</h2>
               {preview.otherGames.length > 0 ? (

@@ -4,6 +4,7 @@ import { buildPunditTakes } from './build/pundits.js';
 import { buildRecapShow } from './build/recapShow.js';
 import { buildGamedayPreview, buildBigGameOfTheWeek, buildPreviewScript, buildMatchupPicks } from './build/gamedayPreview.js';
 import { buildNationalStories } from './build/nationalStories.js';
+import { buildTeamReportArticle } from './build/teamReportArticle.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -116,9 +117,10 @@ function toHex(r, g, b) {
 
 // EA's generic FCS placeholder opponents ("FCS Midwest", "FCS East", ...)
 // carry whatever arbitrary background color the save happens to assign -
-// forced to a fixed yellow instead so they match the fixed fcs.png badge
-// (see web/components/TeamBadge.tsx) used for these same teams.
-const FCS_PRIMARY_COLOR = '#facc15';
+// forced to a fixed blue instead so they're visually consistent across
+// every FCS opponent (see web/components/TeamBadge.tsx for the matching
+// fixed fcs.png badge used for these same teams).
+const FCS_PRIMARY_COLOR = '#2563eb';
 const isFcsPlaceholder = (displayName) => /^fcs/i.test(displayName ?? '');
 
 function summarizeTeam(team, conferenceByTeamId, userTeamId) {
@@ -706,11 +708,17 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     conferenceClassRank: userTeamRecord?.TopClassConferenceRank ?? null,
     commits: TeamReport.commits,
   };
-  await writeJson(path.join(weekOutDir, 'team-report.json'), {
+  // The Beat Report article's three prose paragraphs - see
+  // src/build/teamReportArticle.js. Subject to the same LLM-preservation
+  // guard as pundits/recap-show (writeJsonUnlessLlmGenerated), since the
+  // rest of team-report.json (recruiting/nextGame) is pure data, not prose.
+  const article = buildTeamReportArticle({ teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, top25 });
+  await writeJsonUnlessLlmGenerated(weekOutDir, 'team-report', 'teamReportArticle', narrativeMeta, {
     generatedAt,
     snapshotId: meta.snapshotId,
     recruiting,
     nextGame: TeamReport.nextGame,
+    article,
   });
 
   // Pundits are generated here (not in the web app) so they're computed once

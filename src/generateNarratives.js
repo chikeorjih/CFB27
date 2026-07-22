@@ -5,6 +5,7 @@ import { generatePunditTakesLLM } from './build/pundits.js';
 import { generateRecapShowLLM } from './build/recapShow.js';
 import { generateGamedayPreviewLLM } from './build/gamedayPreview.js';
 import { generateNationalStoriesLLM } from './build/nationalStories.js';
+import { generateTeamReportArticleLLM } from './build/teamReportArticle.js';
 import { buildDataContext } from './build/llm/promptContext.js';
 import { loadNarrativeSources } from './build/llm/promptAssembly.js';
 import { LlmNotConfiguredError } from './build/llm/index.js';
@@ -90,6 +91,17 @@ const ARTIFACTS = [
       const stories = await generateNationalStoriesLLM({ sources, dataContext });
       const existing = await loadJson(weekDir, 'national-stories');
       return { ...existing, stories };
+    },
+  },
+  {
+    key: 'teamReportArticle',
+    file: 'team-report',
+    async generate({ sources, dataContext, weekDir }) {
+      const article = await generateTeamReportArticleLLM({ sources, dataContext });
+      const existing = await loadJson(weekDir, 'team-report');
+      // recruiting/nextGame are pure data (see src/build.js), not narrative -
+      // keep them untouched, only the prose paragraphs get replaced.
+      return { ...existing, article };
     },
   },
 ];

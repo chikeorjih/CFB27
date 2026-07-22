@@ -32,7 +32,9 @@ function BannerHalf({ side, gradientAngle }: { side: BannerSide; gradientAngle: 
 function BannerTeamColumn({ side }: { side: BannerSide }) {
   return (
     <div className="flex flex-1 flex-col items-center text-center">
-      <TeamBadge short={side.short} display={side.display} colors={side.colors} size="2xl" pixels={121} />
+      <TiltCard intensity={24} className="drop-shadow-[0_10px_10px_rgba(0,0,0,0.5)]">
+        <TeamBadge short={side.short} display={side.display} colors={side.colors} size="2xl" pixels={121} />
+      </TiltCard>
       <div className="flex flex-col items-center">
         <span className="font-stat text-[25.2px] font-bold uppercase tracking-wide text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
           {side.short}
@@ -54,7 +56,7 @@ function BannerTeamColumn({ side }: { side: BannerSide }) {
 // TeamSpotlight and passed down, so the two sections never disagree.)
 function MatchupBanner({ awaySide, homeSide }: { awaySide: BannerSide; homeSide: BannerSide }) {
   return (
-    <div className="relative -mx-6 mt-4 overflow-hidden shadow-[0_12px_20px_-6px_rgba(0,0,0,0.3)] sm:-mx-8">
+    <div className="relative -mx-6 mt-4 overflow-hidden border-t border-gray-700 shadow-[0_12px_20px_-6px_rgba(0,0,0,0.3)] sm:-mx-8">
       <div className="absolute inset-0 flex">
         <BannerHalf side={awaySide} gradientAngle={120} />
         <BannerHalf side={homeSide} gradientAngle={240} />

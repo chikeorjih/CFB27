@@ -187,6 +187,12 @@ export interface NextGame {
   isHome: boolean;
 }
 
+export interface TeamReportArticleProse {
+  recap: string;
+  recruiting: string;
+  outlook: string;
+}
+
 export interface TeamReportData {
   generatedAt: string;
   snapshotId: string;
@@ -196,6 +202,7 @@ export interface TeamReportData {
     commits: RecruitCommit[];
   };
   nextGame: NextGame | null;
+  article: TeamReportArticleProse;
 }
 
 export interface PunditMemory {

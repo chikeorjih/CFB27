@@ -138,7 +138,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
           <div className="grid grid-cols-1 items-start lg:grid-cols-[3fr_2fr] lg:divide-x lg:divide-border">
             <Reveal className="min-w-0">
               <div className="relative flex h-[42rem] flex-col overflow-hidden">
-                <Image src={studioImage} alt="" fill priority className="object-cover object-[50%_30%]" sizes="(min-width: 1024px) 60vw, 100vw" />
+                <Image src={studioImage} alt="" fill priority className="object-contain object-[50%_30%]" sizes="(min-width: 1024px) 100vw, 100vw" />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-black/10 to-black/85" />
 
                 <div className="relative z-10 p-6">
@@ -148,7 +148,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
 
                 {/* Script strip - fixed at ~33% of the column's height,
                     scrolling internally rather than growing the card. */}
-                <div className="relative z-10 mt-auto h-[33%] overflow-y-auto border-t border-white/10 bg-surface p-5">
+                <div className="relative z-10 mt-auto h-[40%] overflow-y-auto border-t border-white/10 bg-surface p-5">
                   <div className="space-y-5">
                     {show.segments.map((segment) => (
                       <div key={segment.id}>
