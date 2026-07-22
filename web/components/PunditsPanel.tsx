@@ -324,7 +324,7 @@ export function PunditsPanel({
         </div>
       </Link>
 
-      <div className="relative shrink-0 border-b border-t-1 border-border border-t-gray-400 px-6 py-4">
+      <div className="relative shrink-0 border-b border-t-1 border-border border-t-gray-400 px-6 py-2">
         {/* Own blurred studio background, same glassy treatment as the
             pundit cards - a plain `filter: blur()` on this layer's own
             background image rather than backdrop-filter, since (unlike the
@@ -334,9 +334,9 @@ export function PunditsPanel({
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
             className="absolute inset-0 scale-110"
-            style={{ backgroundImage: "url('/img/studiobkg.png')", backgroundSize: "cover", backgroundPosition: "center", filter: "blur(8px)" }}
+            style={{ backgroundImage: "url('/img/gamedaytitlebkg.png')", backgroundSize: "cover", backgroundPosition: "center", filter: "blur(0px)" }}
           />
-          <div className="absolute inset-0 bg-black/55" />
+          <div className="absolute inset-0 bg-black/15" />
         </div>
 
         <div className="relative flex items-center justify-between">
@@ -345,15 +345,10 @@ export function PunditsPanel({
                 far wall blocking light from above) plus a faint light
                 highlight shifted down (the near wall catching it), the
                 inverse of a normal raised/embossed text shadow. */}
-            <h2
-              className="font-headline text-xl font-semibold text-white/85 transition-colors group-hover:text-foreground/70"
-              style={{ textShadow: "0 -1px 1px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.2)" }}
-            >
-              Gameday Crew
-            </h2>
+            <h2 className="font-headline border border-white/15 bg-black/15 px-2 py-1 text-xl font-semibold text-white backdrop-blur-[3px] transition-colors">Gameday Crew</h2>
             <span className="text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100">→</span>
           </Link>
-          <span className="eyebrow text-[11px] text-muted">Weekly Roundtable</span>
+          <span className="eyebrow bg-[rgba(198,87,40,1)] px-2 py-1 text-[11px] text-black">Weekly Roundtable</span>
         </div>
 
         {/* Drop shadow spilling onto the card grid below - a z-indexed
