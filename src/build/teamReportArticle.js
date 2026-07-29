@@ -57,12 +57,17 @@ function avgStars(commits) {
   return Number((withStars.reduce((sum, c) => sum + c.stars, 0) / withStars.length).toFixed(1));
 }
 
-function buildRecap(teamName, teamSpotlight, playerSpotlight) {
+function buildRecap(teamName, teamSpotlight, playerSpotlight, isByeWeek) {
   const { game, team } = teamSpotlight;
   const recordLine = `${formatRecord(team.record)} on the season`;
 
   if (!game) {
-    return `${teamName} hasn't taken the field yet this season - the schedule opens soon, and the roster enters the year at ${recordLine}.`;
+    // Bye week and preseason both leave teamSpotlight.game null, but they
+    // need very different framing - a bye-week team already has a real
+    // record to point to, a preseason team doesn't.
+    return isByeWeek
+      ? `${teamName} is on a bye this week, sitting at ${recordLine} with the next matchup still to come.`
+      : `${teamName} hasn't taken the field yet this season - the schedule opens soon, and the roster enters the year at ${recordLine}.`;
   }
 
   const locationLine = game.isHome ? `at home` : `on the road`;
@@ -137,10 +142,10 @@ function buildOutlook(teamName, teamSpotlight, nextGame, top25) {
   return `Up next is a Week ${nextGame.week + 1} trip ${locationLine} against ${opponentDesc},${streakClause}. ${difficultySentence} All eyes will be on whether ${teamName} can carry this week's momentum forward.`;
 }
 
-export function buildTeamReportArticle({ teamSpotlight, playerSpotlight, recruiting, nextGame, top25 }) {
+export function buildTeamReportArticle({ teamSpotlight, playerSpotlight, recruiting, nextGame, top25, isByeWeek }) {
   const teamName = teamSpotlight.team.name.display;
   return {
-    recap: buildRecap(teamName, teamSpotlight, playerSpotlight),
+    recap: buildRecap(teamName, teamSpotlight, playerSpotlight, isByeWeek),
     recruiting: buildRecruiting(teamName, recruiting, teamSpotlight.team.conference),
     outlook: buildOutlook(teamName, teamSpotlight, nextGame, top25),
   };

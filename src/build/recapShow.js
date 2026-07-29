@@ -122,6 +122,47 @@ function buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight) 
   };
 }
 
+// On the user's own bye week there's no game of theirs to recap - the show
+// opens instead on a notable result from around the country that week (see
+// the weeklyGamesWeek comment in build.js for which week that data comes
+// from on a bye). A separate segment builder rather than a branch inside
+// buildGameRecapSegment, so the normal (non-bye) game-recap path is
+// completely untouched by this existing at all.
+function buildByeWeekRecapSegment(seedBase, teamName, weeklyGames) {
+  const notableGame = weeklyGames.length > 0 ? [...weeklyGames].sort((a, b) => (b.winnerEfficiency.totalYards ?? 0) - (a.winnerEfficiency.totalYards ?? 0))[0] : null;
+
+  const opener = pick(`${seedBase}-bye-show-open`, [
+    `Welcome back to GameDay Final. ${teamName} is on a bye this week, so let's turn to what happened everywhere else.`,
+    `${teamName} gets the week off, which means the rest of the country takes center stage on tonight's show.`,
+  ]);
+
+  if (!notableGame) {
+    return {
+      id: 'game-recap',
+      heading: 'Around the Country',
+      lines: [say(KIRK, opener), say(KIRK, `Quiet week out there too - we'll have a full slate to break down again once ${teamName} is back on the field.`)],
+    };
+  }
+
+  const trenchLine = pick(`${seedBase}-bye-show-trench`, [
+    `${notableGame.winner.name.display} controlled the line of scrimmage all night against ${notableGame.loser.name.display} - that's the game I'd point people to this week.`,
+    `Keep an eye on ${notableGame.winner.name.display} - handling ${notableGame.loser.name.display} ${notableGame.winnerScore}-${notableGame.loserScore} was the most complete performance around the country this week.`,
+  ]);
+
+  return {
+    id: 'game-recap',
+    heading: 'Around the Country',
+    lines: [
+      say(KIRK, opener),
+      say(MARCUS, trenchLine),
+      say(JORDAN, pick(`${seedBase}-bye-show-jordan`, [
+        `${notableGame.winnerScore} points for ${notableGame.winner.name.display} - that's the kind of performance that gets people talking on a bye week, hahaha!`,
+        `Nothing wrong with ${notableGame.winner.name.display} putting on a show while we wait on ${teamName} to get back at it.`,
+      ])),
+    ],
+  };
+}
+
 // ------------------------- Segment: Conference Debate -----------------------
 
 function buildConferenceDebateSegment(seedBase, top25) {
@@ -323,7 +364,7 @@ function buildHelmetStickers(seedBase, weeklyGames) {
   return stickers;
 }
 
-export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame, weeklyGames }) {
+export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame, weeklyGames, isByeWeek }) {
   const seedBase = teamSpotlight.snapshotId;
   const teamName = teamSpotlight.team.name.display;
   const team = teamSpotlight.team;
@@ -332,7 +373,7 @@ export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiti
   const riser = biggestRiser(top25);
 
   const segments = [
-    buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight),
+    isByeWeek ? buildByeWeekRecapSegment(seedBase, teamName, weeklyGames ?? []) : buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight),
     buildConferenceDebateSegment(seedBase, top25),
     buildSurviveAdvanceSegment(seedBase, faller),
     buildDarkHorseSegment(seedBase, riser),

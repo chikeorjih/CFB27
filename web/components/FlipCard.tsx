@@ -19,7 +19,7 @@ export function FlipCard({ front, back, className }: { front: React.ReactNode; b
   function toggle() {
     const next = !flipped;
     setFlipped(next);
-    gsap.to(cardRef.current, { rotateY: next ? 180 : 0, duration: 0.7, ease: "power3.inOut" });
+    gsap.to(cardRef.current, { rotateY: next ? 180 : 0, duration: 0.35, ease: "power3.inOut" });
   }
 
   return (
@@ -27,7 +27,7 @@ export function FlipCard({ front, back, className }: { front: React.ReactNode; b
       <button
         type="button"
         onClick={toggle}
-        className="absolute right-4 top-4 z-20 flex items-center gap-1.5 border border-white/20 bg-black/50 px-3 py-1.5 font-stat text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-white/40 hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+        className="absolute right-4 top-4 z-20 flex cursor-pointer items-center gap-1.5 border border-white/20 bg-black/50 px-3 py-1.5 font-stat text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:border-white/40 hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
       >
         {flipped ? "← Recap" : "Box Score ⇄"}
       </button>

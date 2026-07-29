@@ -343,6 +343,46 @@ export interface NationalStoriesData {
   stories: NationalStory[];
 }
 
+export type SeasonPhase =
+  | "preseason"
+  | "early-season"
+  | "mid-season"
+  | "late-season"
+  | "championship"
+  | "playoff-selection"
+  | "playoffs"
+  | "national-championship"
+  | "offseason";
+
+export interface SeasonContext {
+  generatedAt: string;
+  snapshotId: string;
+  phase: SeasonPhase;
+  phaseLabel: string;
+  isByeWeek: boolean;
+}
+
+export interface PlayoffSeed {
+  seed: number;
+  rank: number;
+  autoBid: boolean;
+  team: TeamSummary;
+}
+
+export interface PlayoffMatchup {
+  higher: PlayoffSeed;
+  lower: PlayoffSeed;
+}
+
+export interface PlayoffBracketData {
+  generatedAt: string;
+  snapshotId: string;
+  seeds: PlayoffSeed[];
+  byes: PlayoffSeed[];
+  firstRound: PlayoffMatchup[];
+  method: string;
+}
+
 export interface Manifest {
   generatedAt: string;
   currentSnapshot: { snapshotId: string; seasonYear: number; week: number };

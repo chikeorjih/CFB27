@@ -150,7 +150,7 @@ function PunditModal({
 
     const ctx = gsap.context(() => {
       gsap.set(panel, { transformPerspective: 1400 });
-      gsap.fromTo(backdrop, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: "power1.out" });
+      gsap.fromTo(backdrop, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.15, ease: "power1.out" });
 
       if (originRect) {
         const modalRect = panel.getBoundingClientRect();
@@ -159,10 +159,10 @@ function PunditModal({
         gsap.fromTo(
           panel,
           { x: dx, y: dy, scaleX: originRect.width / modalRect.width, scaleY: originRect.height / modalRect.height, rotateY: -35, opacity: 0.5 },
-          { x: 0, y: 0, scaleX: 1, scaleY: 1, rotateY: 0, opacity: 1, duration: 0.6, ease: "power3.out" }
+          { x: 0, y: 0, scaleX: 1, scaleY: 1, rotateY: 0, opacity: 1, duration: 0.3, ease: "power3.out" }
         );
       } else {
-        gsap.fromTo(panel, { scale: 0.85, rotateY: -20, opacity: 0 }, { scale: 1, rotateY: 0, opacity: 1, duration: 0.5, ease: "power3.out" });
+        gsap.fromTo(panel, { scale: 0.85, rotateY: -20, opacity: 0 }, { scale: 1, rotateY: 0, opacity: 1, duration: 0.25, ease: "power3.out" });
       }
     });
 
@@ -182,7 +182,7 @@ function PunditModal({
       return;
     }
 
-    gsap.to(backdrop, { autoAlpha: 0, duration: 0.35, ease: "power1.in" });
+    gsap.to(backdrop, { autoAlpha: 0, duration: 0.175, ease: "power1.in" });
 
     if (originRect) {
       const modalRect = panel.getBoundingClientRect();
@@ -195,12 +195,12 @@ function PunditModal({
         scaleY: originRect.height / modalRect.height,
         rotateY: 35,
         opacity: 0.4,
-        duration: 0.45,
+        duration: 0.225,
         ease: "power2.in",
         onComplete: onClosed,
       });
     } else {
-      gsap.to(panel, { scale: 0.85, rotateY: 20, opacity: 0, duration: 0.4, ease: "power2.in", onComplete: onClosed });
+      gsap.to(panel, { scale: 0.85, rotateY: 20, opacity: 0, duration: 0.2, ease: "power2.in", onComplete: onClosed });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onClosed/originRect are stable for the lifetime of one modal instance
   }, [closing]);

@@ -6,6 +6,41 @@ import { formatDataAvailabilityNotes } from './promptContext.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONTEXT_DIR = path.resolve(__dirname, '../../../context');
 
+// Applies to every narrative artifact (pundit takes, recap show, gameday
+// preview, national stories, the Beat Report article) - the DATA section
+// below still contains real numeric overall ratings for grounding/judgment,
+// but none of that should leak into the prose as a raw "NN-rated" or "NN
+// overall" figure. Anchored to the two examples the ratings language was
+// explicitly requested to use, with intermediate tiers extrapolated the
+// same way.
+const RATING_LANGUAGE_RULE = [
+  '## RATING LANGUAGE RULE',
+  'Never cite a team\'s or unit\'s raw numeric overall rating in the written prose (e.g. do not write "a 94-rated offense" or "an 80 overall defense"). Translate the rating into a qualitative descriptor instead, roughly: 90+ = elite/dominant, 80-89 = middling/average, 70-79 = below-average/shaky, under 70 = poor/struggling. For example, write "an elite offense" instead of "a 94-rated offense," and "a middling defense" instead of "an 80-rated defense." Use judgment for context (a middling unit in a brutal conference can still read as scrappy/overachieving) rather than applying the tiers mechanically. The numbers in the DATA section are for your own grounding only - never surface them as a raw rating figure in the output text.',
+].join('\n');
+
+// Applies to any artifact where multiple named personas talk to/react to
+// each other (recap show, gameday preview) - a recurring failure mode is a
+// persona's own line addressing or describing themselves in the third
+// person using their own nickname (e.g. Marcus "Big Mo" Odom's line saying
+// "Exactly, Big Mo!" when he's the one speaking), because a catchy nickname
+// gets pattern-matched as a hype interjection regardless of who's actually
+// talking. Nicknames are things OTHER personas call someone, never a
+// self-reference.
+const DIALOGUE_SPEAKER_CONSISTENCY_RULE = [
+  '## DIALOGUE SPEAKER CONSISTENCY RULE',
+  'If this artifact has multiple personas speaking in sequence: a persona\'s own line must never refer to themselves in the third person or address themselves by their own name/nickname (e.g. Marcus "Big Mo" Odom\'s own lines must never say "Big Mo" - that nickname is only for the OTHER personas to call him). When a line is reacting to or agreeing with what the immediately preceding speaker said, address that PREVIOUS speaker\'s real name, not your own. Before finalizing each line, check who is actually speaking it and make sure the words make sense coming from that specific person, not the person they\'re reacting to.',
+].join('\n');
+
+// Jordan Blake and Marcus Odom's persona specs both call for frequent
+// laughter as part of their voice - left unconstrained, that tends to come
+// out as literal "Hahaha!"/"haha" spelled into the dialogue text itself.
+// Applies wherever these personas produce written lines (pundit takes,
+// recap show, gameday preview), not just multi-speaker exchanges.
+const LAUGHTER_STYLE_RULE = [
+  '## LAUGHTER STYLE RULE',
+  'When a persona laughs, represent it as a parenthetical stage direction - "(laughs)", "(chuckles)", "(laughing)" - never spelled out in the actual words as "Hahaha!", "haha", or similar.',
+].join('\n');
+
 async function readContextFile(...segments) {
   try {
     return await readFile(path.join(CONTEXT_DIR, ...segments), 'utf8');
@@ -45,6 +80,12 @@ export function assembleNarrativePrompt({ sources, dataContext, artifactInstruct
     '',
     sources.personas,
     '',
+    RATING_LANGUAGE_RULE,
+    '',
+    DIALOGUE_SPEAKER_CONSISTENCY_RULE,
+    '',
+    LAUGHTER_STYLE_RULE,
+    '',
     artifactInstructions,
   ].join('\n');
 
@@ -77,6 +118,8 @@ export function assembleBeatWritingPrompt({ sources, dataContext, artifactInstru
     'Follow this editorial content strategy as your guide for story angles - pick angles the real data below actually supports, never force an angle the data can\'t back up:',
     '',
     sources.beatwriting,
+    '',
+    RATING_LANGUAGE_RULE,
     '',
     artifactInstructions,
   ].join('\n');

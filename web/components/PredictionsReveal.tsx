@@ -1,37 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
-import { PUNDIT_COLORS } from "@/lib/punditColors";
 import { TeamBadge } from "@/components/TeamBadge";
 import type { GamedayPreviewBigGame, GamedayPreviewPick } from "@/lib/types";
 
-// Styled after ESPN College GameDay's picks strip: a small headshot badge
-// above each name, then a solid team-color swatch with the pick's logo
+// Styled after ESPN College GameDay's picks strip: the pundit's name on a
+// plain black label, then a solid team-color swatch with the pick's logo
 // large and centered - the colored block is what actually reads as "the
-// pick" at a glance. Persona colors stay on the name label (that's still
-// each pundit's own identity); the pick itself is all team color/logo, not
-// persona color.
+// pick" at a glance. No headshot - just the name, so the pick itself stays
+// the focal point of each card.
 function PreviewPickCard({ pick }: { pick: GamedayPreviewPick }) {
-  const photo = PUNDIT_PHOTOS[pick.personaId];
-  const color = PUNDIT_COLORS[pick.personaId] ?? "#999";
   const firstName = pick.speaker.split(" ")[0];
   const teamPrimary = pick.colors.primary ?? "#1a1d22";
 
   return (
     <div className="flex flex-col">
-      <div className="flex justify-center pt-3">
+      <p className="truncate bg-black px-1.5 py-2 text-center text-[11px] font-bold uppercase tracking-wide text-white">{firstName}</p>
+      <div className="flex flex-1 items-center justify-center p-2" style={{ backgroundColor: teamPrimary }}>
         <div
-          className="relative h-10 w-10 shrink-0 overflow-hidden border-2"
-          style={{ borderColor: color, boxShadow: "0 0 12px 5px rgba(0,0,0,0.75)" }}
+          style={{
+            filter: "drop-shadow(1px 0 0 white) drop-shadow(-1px 0 0 white) drop-shadow(0 1px 0 white) drop-shadow(0 -1px 0 white)",
+          }}
         >
-          {photo && <Image src={photo} alt={pick.speaker} fill className="object-cover object-top" sizes="40px" />}
+          <TeamBadge short={pick.teamShort} display={pick.teamName} colors={pick.colors} size="xl" />
         </div>
-      </div>
-      <p className="truncate px-1.5 pt-1.5 text-center text-[11px] font-bold uppercase tracking-wide text-white">{firstName}</p>
-      <div className="mt-1.5 flex flex-1 items-center justify-center p-2" style={{ backgroundColor: teamPrimary }}>
-        <TeamBadge short={pick.teamShort} display={pick.teamName} colors={pick.colors} size="xl" />
       </div>
     </div>
   );
@@ -50,19 +42,25 @@ export function PredictionsReveal({
   picks: GamedayPreviewPick[];
   bigGame: GamedayPreviewBigGame | null;
 }) {
+  const hasMyTeamPicks = picks.length > 0;
   const [revealed, setRevealed] = useState(false);
+  // Only one matchup's picks show at a time - "myTeam" is the default since
+  // it's the game the whole page is about; "bigGame" is opt-in via the tab.
+  // On a bye week there are no "myTeam" picks at all (see build.js), so the
+  // Big Game becomes the only thing to reveal.
+  const [activeTab, setActiveTab] = useState<"myTeam" | "bigGame">(hasMyTeamPicks ? "myTeam" : "bigGame");
 
-  if (picks.length === 0) {
+  if (!hasMyTeamPicks && !bigGame) {
     return <p className="text-white/70">No picks yet - the crew weighs in once there&apos;s a game on the schedule.</p>;
   }
 
   if (!revealed) {
     return (
-      <div className="flex flex-1 items-center justify-center">
+      <div className="flex flex-1 items-end justify-start">
         <button
           type="button"
           onClick={() => setRevealed(true)}
-          className="cursor-pointer border border-white/30 bg-white/10 px-5 py-2.5 font-stat text-xs font-bold uppercase tracking-wide text-white transition-colors hover:border-white/60 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+          className="cursor-pointer border border-white/30 bg-black/60 px-5 py-2.5 font-stat text-xs font-bold uppercase tracking-wide text-white transition-colors hover:border-white/60 hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
         >
           Show Predictions
         </button>
@@ -70,29 +68,50 @@ export function PredictionsReveal({
     );
   }
 
-  return (
-    <div className="flex-1 space-y-4">
-      <div>
-        <p className="eyebrow mb-2 text-[10px] text-white/70">{myTeamLabel}</p>
-        <div className="grid grid-cols-4 gap-3">
-          {picks.map((pick) => (
-            <PreviewPickCard key={pick.personaId} pick={pick} />
-          ))}
-        </div>
-      </div>
+  const bigGameLabel = bigGame ? `${bigGame.away.name.short} @ ${bigGame.home.name.short}` : "";
+  const activePicks = activeTab === "bigGame" && bigGame ? bigGame.picks : picks;
 
-      {bigGame && (
-        <div>
-          <p className="eyebrow mb-2 text-[10px] text-white/70">
-            Big Game of the Week: {bigGame.away.name.short} @ {bigGame.home.name.short}
-          </p>
-          <div className="grid grid-cols-4 gap-3">
-            {bigGame.picks.map((pick) => (
-              <PreviewPickCard key={pick.personaId} pick={pick} />
-            ))}
-          </div>
+  return (
+    <div className="flex flex-1 flex-col justify-end">
+      {bigGame && hasMyTeamPicks && (
+        <div className="mb-3 flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab("myTeam")}
+            className={`cursor-pointer border px-3 py-1 font-stat text-[10px] font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
+              activeTab === "myTeam" ? "border-white bg-white text-black" : "border-white/30 bg-black/60 text-white hover:border-white/60 hover:bg-black/75"
+            }`}
+          >
+            {myTeamLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("bigGame")}
+            className={`cursor-pointer border px-3 py-1 font-stat text-[10px] font-semibold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
+              activeTab === "bigGame" ? "border-white bg-white text-black" : "border-white/30 bg-black/60 text-white hover:border-white/60 hover:bg-black/75"
+            }`}
+          >
+            Game of the Week: {bigGameLabel}
+          </button>
         </div>
       )}
+      {bigGame && !hasMyTeamPicks && (
+        <div className="mb-3">
+          <span className="border border-white/30 bg-black/60 px-3 py-1 font-stat text-[10px] font-semibold uppercase tracking-wide text-white">
+            Game of the Week: {bigGameLabel}
+          </span>
+        </div>
+      )}
+
+      {/* Overlaps the chat panel below by 10px (negative margin, pulled
+          above it with z-10) and casts its own shadow down onto it, so the
+          cards read as physically sitting on top of that panel rather than
+          just stacked above it in the flow. */}
+      <div className="relative z-10 -mb-[10px] grid grid-cols-4 gap-3 shadow-[0_10px_16px_-2px_rgba(0,0,0,0.75)]">
+        {activePicks.map((pick) => (
+          <PreviewPickCard key={pick.personaId} pick={pick} />
+        ))}
+      </div>
     </div>
   );
 }

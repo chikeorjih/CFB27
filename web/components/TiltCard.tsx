@@ -34,13 +34,13 @@ export function TiltCard({
       rotateY: px * intensity,
       rotateX: -py * intensity,
       z: lift ? 20 : 0,
-      duration: 0.5,
+      duration: 0.25,
       ease: "power2.out",
     });
   }
 
   function handleLeave() {
-    gsap.to(ref.current, { rotateX: 0, rotateY: 0, z: 0, duration: 0.7, ease: "elastic.out(1, 0.6)" });
+    gsap.to(ref.current, { rotateX: 0, rotateY: 0, z: 0, duration: 0.35, ease: "elastic.out(1, 0.6)" });
   }
 
   return (

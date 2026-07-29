@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { GamedayPreviewData, Manifest, NationalStoriesData, PlayerSpotlightData, PunditsData, RecapShowData, TeamReportData, Top25Data, TeamSpotlightData } from './types';
+import type { GamedayPreviewData, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PunditsData, RecapShowData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
 
 // The parser (../src/snapshot.js + ../src/build.js) writes here. This app
 // only reads it - re-run `npm run snapshot` + `npm run build` in the repo
@@ -30,3 +30,5 @@ export const getPundits = (snapshotId: string) => loadJson<PunditsData>('weeks',
 export const getRecapShow = (snapshotId: string) => loadJson<RecapShowData>('weeks', snapshotId, 'recap-show');
 export const getGamedayPreview = (snapshotId: string) => loadJson<GamedayPreviewData>('weeks', snapshotId, 'gameday-preview');
 export const getNationalStories = (snapshotId: string) => loadJson<NationalStoriesData>('weeks', snapshotId, 'national-stories');
+export const getSeasonContext = (snapshotId: string) => loadJson<SeasonContext>('weeks', snapshotId, 'season-context');
+export const getPlayoffBracket = (snapshotId: string) => loadJson<PlayoffBracketData>('weeks', snapshotId, 'playoff-bracket');

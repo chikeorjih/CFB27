@@ -5,6 +5,15 @@ import { buildRecapShow } from './build/recapShow.js';
 import { buildGamedayPreview, buildBigGameOfTheWeek, buildPreviewScript, buildMatchupPicks } from './build/gamedayPreview.js';
 import { buildNationalStories } from './build/nationalStories.js';
 import { buildTeamReportArticle } from './build/teamReportArticle.js';
+import { buildSeasonContext } from './build/seasonPhase.js';
+import { buildPowerRankings } from './build/powerRankings.js';
+import { buildFreshmanImpact } from './build/freshmanImpact.js';
+import { buildProgressionAudit } from './build/progressionAudit.js';
+import { buildSelfScout } from './build/selfScout.js';
+import { buildTacticalPreview } from './build/tacticalPreview.js';
+import { buildPlayoffBracket } from './build/playoffBracket.js';
+import { buildResumeAudit } from './build/resumeAudit.js';
+import { buildMatchupTaleOfTheTape } from './build/matchupTaleOfTheTape.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -278,13 +287,44 @@ function findLatestPublishedGame(seasonGames, userTeamId) {
   return games[0] ?? null;
 }
 
-function buildTeamSpotlight(snap, teamsById, conferenceByTeamId) {
+// The most recent week with any published, completed game anywhere in the
+// league - independent of the user's own team. Used to source "what
+// happened around the country" content (Helmet Stickers, the pundits/
+// recap-show bye-week branches) on the user's own bye week, when the
+// current calendar week (meta.week) has nothing published yet for anyone -
+// the whole league advances in lockstep and the upcoming week's games
+// simply haven't been simmed yet at the point a bye-week snapshot is taken.
+function latestPublishedLeagueWeek(seasonGames) {
+  const weeks = seasonGames.filter((g) => g.HasBeenPublished && g.GameStatus && g.GameStatus !== 'Unplayed').map((g) => g.SeasonWeek ?? 0);
+  return weeks.length > 0 ? Math.max(...weeks) : null;
+}
+
+function buildTeamSpotlight(snap, teamsById, conferenceByTeamId, phase, isByeWeek) {
   const userTeam = teamsById.get(snap.meta.userTeamId);
   const teamSummary = summarizeTeam(userTeam, conferenceByTeamId, snap.meta.userTeamId);
+
+  if (isByeWeek) {
+    return {
+      snapshotId: snap.meta.snapshotId,
+      team: teamSummary,
+      week: null,
+      game: null,
+      note: `Bye week - ${teamSummary.name.display} is off. Check back next week for the next matchup.`,
+    };
+  }
+
   const game = findLatestPublishedGame(snap.SeasonGame, snap.meta.userTeamId);
 
   if (!game) {
-    return { snapshotId: snap.meta.snapshotId, team: teamSummary, week: null, game: null, note: 'No published games yet this season.' };
+    // Preseason gets its own note (there's no "recap" to speak of yet, just
+    // anticipation) rather than the generic no-game-yet fallback, which
+    // otherwise reads the same whether it's August or an early-season week
+    // whose one game hasn't been published yet.
+    const note =
+      phase === 'preseason'
+        ? `Preseason - ${teamSummary.name.display}'s schedule opens soon. Check back once Week 1 kicks off.`
+        : 'No published games yet this season.';
+    return { snapshotId: snap.meta.snapshotId, team: teamSummary, week: null, game: null, note };
   }
 
   const isHome = game.HomeTeamRef.rowNumber === snap.meta.userTeamId;
@@ -615,7 +655,9 @@ async function buildSeasonPickTally(priorWeekOutDirs, currentWeekOutDir, current
   return [...tally.values()];
 }
 
-function buildPlayerSpotlight(snap) {
+function buildPlayerSpotlight(snap, isByeWeek) {
+  if (isByeWeek) return { week: null, spotlight: null, alsoNotable: [], note: 'Bye week - no game this week to spotlight a player from.' };
+
   const game = findLatestPublishedGame(snap.SeasonGame, snap.meta.userTeamId);
   if (!game) return { week: null, spotlight: null, alsoNotable: [], note: 'No published games yet this season.' };
 
@@ -651,7 +693,7 @@ function buildPlayerSpotlight(snap) {
 // Builds all four documents for one snapshot, writing to
 // data/site/weeks/<snapshotId>/ so every parsed week stays browsable rather
 // than only ever showing the latest one.
-async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs) {
+async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs, previousMeta) {
   const [Team, SeasonGame, TeamStats, ConferenceMap, Roster, RosterGameLogs, TeamReport] = await Promise.all([
     loadJson(meta.dir, 'Team'),
     loadJson(meta.dir, 'SeasonGame'),
@@ -679,22 +721,103 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
   const generatedAt = new Date().toISOString();
   const narrativeMeta = await loadNarrativeMeta(weekOutDir);
 
+  // Season phase + bye-week detection - see src/build/seasonPhase.js for why
+  // week-number thresholds (not the raw, largely-uninformative meta.stage/
+  // weekType strings) drive this. Computed early so every builder below can
+  // read seasonContext.isByeWeek/phase, not just the file this writes out.
+  const seasonContext = buildSeasonContext({
+    week: meta.week,
+    stage: meta.stage,
+    weekType: meta.weekType,
+    seasonGames: SeasonGame,
+    userTeamId: meta.userTeamId,
+  });
+  await writeJson(path.join(weekOutDir, 'season-context.json'), { generatedAt, snapshotId: meta.snapshotId, ...seasonContext });
+
   const top25 = buildTop25(Team, conferenceByTeamId, meta.userTeamId);
   await writeJson(path.join(weekOutDir, 'top25.json'), { generatedAt, snapshotId: meta.snapshotId, ...top25 });
 
   // On10 national stories - grounded in the Top 25 board only (the one
   // genuinely league-wide data this tool has), see src/build/nationalStories.js.
-  const nationalStories = buildNationalStories({ seedBase: meta.snapshotId, top25 });
+  // Phase-specific stories are prepended on top of that baseline set:
+  //  - Preseason: Power Rankings (real, league-wide team ratings) and a
+  //    Freshman Impact Class piece scoped to the user's own roster
+  //    (Roster.json isn't captured league-wide - see freshmanImpact.js).
+  //  - Mid-season: a Progression Audit comparing this week's roster OVRs
+  //    against the prior archived snapshot's (also own-roster-only).
+  //  - Bye week: a Self-Scout piece using real league-wide team stats.
+  // All are no-ops outside their gating phase/condition.
+  const userTeamName = teamsById.get(meta.userTeamId)?.DisplayName ?? meta.userTeamName;
+  const phaseStories = [];
+  if (seasonContext.phase === 'preseason') {
+    phaseStories.push(
+      buildPowerRankings({ teams: Team, conferenceByTeamId, userTeamId: meta.userTeamId }),
+      buildFreshmanImpact({ teamName: userTeamName, roster: Roster })
+    );
+  }
+  if (seasonContext.phase === 'mid-season' && previousMeta) {
+    const previousRoster = await loadJson(previousMeta.dir, 'Roster').catch(() => null);
+    phaseStories.push(buildProgressionAudit({ teamName: userTeamName, roster: Roster, previousRoster }));
+  }
+  if (seasonContext.isByeWeek) {
+    phaseStories.push(
+      buildSelfScout({
+        teamName: userTeamName,
+        userTeamId: meta.userTeamId,
+        conference: conferenceByTeamId.get(meta.userTeamId) ?? null,
+        seasonGames: SeasonGame,
+        teamStatsById: new Map(TeamStats.map((s) => [s.index, s])),
+        conferenceByTeamId,
+      })
+    );
+  }
+  // Championship week: a scheme-matchup preview for the week's marquee game.
+  // The "marquee game" here is picked the same way the Gameday Preview
+  // page's Big Game of the Week is (selectBigGameOfTheWeek over
+  // buildUpcomingTop25Games) - recomputed here rather than threaded from
+  // that later section, same "cheap enough not to bother wiring through"
+  // call this file already makes for buildSeasonPickTally.
+  if (seasonContext.phase === 'championship') {
+    const upcomingForTactical = buildUpcomingTop25Games(snap, teamsById, conferenceByTeamId, top25, meta.snapshotId);
+    const bigGameForTactical = selectBigGameOfTheWeek(upcomingForTactical, teamsById, conferenceByTeamId, meta.userTeamId, null);
+    if (bigGameForTactical) {
+      phaseStories.push(
+        buildTacticalPreview({
+          home: bigGameForTactical.home,
+          away: bigGameForTactical.away,
+          homeRaw: teamsById.get(bigGameForTactical.home.id),
+          awayRaw: teamsById.get(bigGameForTactical.away.id),
+        })
+      );
+    }
+  }
+
+  // The playoff bracket itself is relevant both during Championship Week
+  // (the Gameday Final page previews it, see below) and Playoff Selection
+  // (where it's reused for the First Four Out / Tale-of-the-Tape stories) -
+  // written to its own file in both phases.
+  if (seasonContext.phase === 'championship' || seasonContext.phase === 'playoff-selection') {
+    const playoffBracket = buildPlayoffBracket(top25);
+    await writeJson(path.join(weekOutDir, 'playoff-bracket.json'), { generatedAt, snapshotId: meta.snapshotId, ...playoffBracket });
+
+    if (seasonContext.phase === 'playoff-selection') {
+      phaseStories.push(
+        buildResumeAudit({ top25, seasonGames: SeasonGame, teamsById }),
+        buildMatchupTaleOfTheTape(playoffBracket)
+      );
+    }
+  }
+  const nationalStories = [...phaseStories.filter(Boolean), ...buildNationalStories({ seedBase: meta.snapshotId, top25 })];
   await writeJsonUnlessLlmGenerated(weekOutDir, 'national-stories', 'nationalStories', narrativeMeta, {
     generatedAt,
     snapshotId: meta.snapshotId,
     stories: nationalStories,
   });
 
-  const teamSpotlight = buildTeamSpotlight(snap, teamsById, conferenceByTeamId);
+  const teamSpotlight = buildTeamSpotlight(snap, teamsById, conferenceByTeamId, seasonContext.phase, seasonContext.isByeWeek);
   await writeJson(path.join(weekOutDir, 'team-spotlight.json'), { generatedAt, snapshotId: meta.snapshotId, ...teamSpotlight });
 
-  const playerSpotlight = buildPlayerSpotlight(snap);
+  const playerSpotlight = buildPlayerSpotlight(snap, seasonContext.isByeWeek);
   await writeJson(path.join(weekOutDir, 'player-spotlight.json'), {
     generatedAt,
     snapshotId: meta.snapshotId,
@@ -712,7 +835,7 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
   // src/build/teamReportArticle.js. Subject to the same LLM-preservation
   // guard as pundits/recap-show (writeJsonUnlessLlmGenerated), since the
   // rest of team-report.json (recruiting/nextGame) is pure data, not prose.
-  const article = buildTeamReportArticle({ teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, top25 });
+  const article = buildTeamReportArticle({ teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, top25, isByeWeek: seasonContext.isByeWeek });
   await writeJsonUnlessLlmGenerated(weekOutDir, 'team-report', 'teamReportArticle', narrativeMeta, {
     generatedAt,
     snapshotId: meta.snapshotId,
@@ -720,6 +843,18 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     nextGame: TeamReport.nextGame,
     article,
   });
+
+  // League-wide weekly results, keyed off the right "current week": normally
+  // that's the user's own just-played game's week (teamSpotlight.week), but
+  // on the user's own bye week there is no such week, and the actual
+  // upcoming calendar week (meta.week) hasn't been simmed for anyone yet
+  // either (the whole league advances in lockstep) - so a bye week instead
+  // reaches back to the most recent week that has anything published at all
+  // (see latestPublishedLeagueWeek). Computed once, ahead of both pundits
+  // and recap-show, so each can source their own bye-week "focus on other
+  // teams" content from the same league-wide results.
+  const weeklyGamesWeek = seasonContext.isByeWeek ? latestPublishedLeagueWeek(SeasonGame) : teamSpotlight.week;
+  const weeklyGames = buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, weeklyGamesWeek);
 
   // Pundits are generated here (not in the web app) so they're computed once
   // and persisted - the web app just reads pundits.json. This also means
@@ -734,14 +869,16 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
       // no prior pundits.json (e.g. archive predates this feature) - fine, memory just starts fresh
     }
   }
-  const punditTakes = buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame }, previousPundits);
+  const punditTakes = buildPunditTakes(
+    { top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, weeklyGames, isByeWeek: seasonContext.isByeWeek },
+    previousPundits
+  );
   await writeJsonUnlessLlmGenerated(weekOutDir, 'pundits', 'pundits', narrativeMeta, { generatedAt, snapshotId: meta.snapshotId, takes: punditTakes });
 
   // The GameDay Final show script - a multi-persona conversation, computed
   // once at build time same as pundits.json (see src/build/recapShow.js for
   // the segment pool and the LLM-backed-generator extension point).
-  const weeklyGames = buildWeeklyGameResults(snap, teamsById, conferenceByTeamId, teamSpotlight.week);
-  const recapShow = buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, weeklyGames });
+  const recapShow = buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, weeklyGames, isByeWeek: seasonContext.isByeWeek });
   const top25Ticker = buildTop25Ticker(weeklyGames, top25);
   await writeJsonUnlessLlmGenerated(weekOutDir, 'recap-show', 'recapShow', narrativeMeta, {
     generatedAt,
@@ -763,6 +900,7 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     opponent: nextOpponent,
     isHome: nextGame?.isHome ?? null,
     week: nextGame?.week ?? null,
+    isByeWeek: seasonContext.isByeWeek,
   });
   const otherUpcomingGames = buildUpcomingTop25Games(snap, teamsById, conferenceByTeamId, top25, meta.snapshotId);
 
@@ -795,6 +933,7 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     isHome: nextGame?.isHome ?? null,
     week: nextGame?.week ?? null,
     bigGame: bigGamePicks,
+    isByeWeek: seasonContext.isByeWeek,
   });
 
   // Season-long pick tally is recomputed fresh every run (see
@@ -847,13 +986,15 @@ async function main() {
 
   const availableSnapshots = [];
   let previousWeekOutDir = null;
+  let previousMeta = null;
   const priorWeekOutDirs = [];
   for (const meta of snapshotMetas) {
     console.log(`Building week ${meta.snapshotId}...`);
     const weekOutDir = path.join(outDir, 'weeks', meta.snapshotId);
-    const gameWeek = await buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs);
+    const gameWeek = await buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs, previousMeta);
     availableSnapshots.push({ snapshotId: meta.snapshotId, seasonYear: meta.seasonYear, week: meta.week, gameWeek });
     previousWeekOutDir = weekOutDir;
+    previousMeta = meta;
     priorWeekOutDirs.push(weekOutDir);
   }
 

@@ -129,8 +129,12 @@ export function buildMatchupPicks({ seedBase, teamA, teamB, isHomeA, homerTeamId
   return picks;
 }
 
-export function buildGamedayPreview({ seedBase, userTeam, opponent, isHome, week }) {
+export function buildGamedayPreview({ seedBase, userTeam, opponent, isHome, week, isByeWeek }) {
   if (!opponent) return { week: null, isHome: null, userTeam, opponent: null, picks: [] };
+  // Bye week: the "Up Next" info stays real (the next game may be several
+  // weeks out, but it's still accurate) - only the crew's prediction for
+  // it is suppressed, since there's nothing to predict about *this* week.
+  if (isByeWeek) return { week, isHome, userTeam, opponent, picks: [] };
   const picks = buildMatchupPicks({ seedBase, teamA: userTeam, teamB: opponent, isHomeA: isHome, homerTeamId: userTeam.id });
   return { week, isHome, userTeam, opponent, picks };
 }
@@ -153,7 +157,41 @@ export function buildBigGameOfTheWeek({ seedBase, home, away, week }) {
 // read: a big favorite gets a "don't look past them" line instead of a
 // "should be competitive" one), and the national big-game-of-the-week if
 // one exists.
-export function buildPreviewScript(seedBase, { userTeam, opponent, isHome, week, bigGame }) {
+export function buildPreviewScript(seedBase, { userTeam, opponent, isHome, week, bigGame, isByeWeek }) {
+  if (isByeWeek) {
+    const segments = [
+      {
+        id: 'bye-week',
+        heading: "What's Next",
+        lines: [
+          say(
+            KIRK,
+            pick(`${seedBase}-preview-bye`, [
+              `${userTeam.name.display} is on a bye this week, so let's turn our attention to the rest of the country.`,
+              `No game for ${userTeam.name.display} this week - plenty else going on nationally to break down instead.`,
+            ])
+          ),
+        ],
+      },
+    ];
+    if (bigGame) {
+      segments.push({
+        id: 'big-game',
+        heading: 'Big Game of the Week',
+        lines: [
+          say(
+            JORDAN,
+            pick(`${seedBase}-preview-biggame-bye`, [
+              `While we wait on ${userTeam.name.display}, all eyes are on ${bigGame.home.name.display} versus ${bigGame.away.name.display} this week.`,
+              `Good week for a bye - ${bigGame.home.name.display} and ${bigGame.away.name.display} should be appointment viewing regardless.`,
+            ])
+          ),
+        ],
+      });
+    }
+    return segments;
+  }
+
   if (!opponent) {
     return [
       {

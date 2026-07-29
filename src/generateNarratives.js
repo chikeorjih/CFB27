@@ -33,11 +33,28 @@ import { LlmNotConfiguredError } from './build/llm/index.js';
 const SITE_DIR = path.resolve('data/site');
 const SNAPSHOTS_DIR = path.resolve('data/snapshots');
 
+const PHASE_STORY_IDS = new Set([
+  'preseason-power-rankings',
+  'preseason-freshman-impact',
+  'mid-season-progression-audit',
+  'bye-week-self-scout',
+  'first-four-out-resume-audit',
+  'playoff-tale-of-the-tape',
+]);
+
 const ARTIFACTS = [
   {
     key: 'pundits',
     file: 'pundits',
-    async generate({ sources, dataContext, snapshotId, weekDir, previousWeekDir }) {
+    async generate({ sources, dataContext, snapshotId, weekDir, previousWeekDir, seasonContext }) {
+      // Bye week: the deterministic build already wrote bye-aware takes
+      // (see src/build/pundits.js's buildByeWeekPunditTakes) that
+      // correctly frame "no game this week" as a bye, not as preseason or
+      // season's-end - the general-purpose LLM prompt has no such signal
+      // and would likely get that framing wrong, so it's skipped entirely
+      // rather than risk overwriting a correct deterministic take with an
+      // incorrect LLM-generated one.
+      if (seasonContext?.isByeWeek) return null;
       let previousPundits = null;
       if (previousWeekDir) {
         try {
@@ -55,7 +72,10 @@ const ARTIFACTS = [
   {
     key: 'recapShow',
     file: 'recap-show',
-    async generate({ sources, dataContext, weekDir }) {
+    async generate({ sources, dataContext, weekDir, seasonContext }) {
+      // Same bye-week reasoning as the pundits artifact above - see
+      // src/build/recapShow.js's buildByeWeekRecapSegment.
+      if (seasonContext?.isByeWeek) return null;
       const result = await generateRecapShowLLM({ sources, dataContext });
       const existing = await loadJson(weekDir, 'recap-show');
       // top25Ticker is pure formatting of already-real data (see
@@ -67,9 +87,14 @@ const ARTIFACTS = [
   {
     key: 'gamedayPreview',
     file: 'gameday-preview',
-    async generate({ sources, dataContext, weekDir }) {
+    async generate({ sources, dataContext, weekDir, seasonContext }) {
       const existing = await loadJson(weekDir, 'gameday-preview');
       if (!existing.opponent) return null; // no upcoming game this week - nothing to generate
+      // Bye week: opponent/week/isHome describe a real future game and stay
+      // visible, but picks are deliberately empty (see src/build/
+      // gamedayPreview.js) - an LLM pass would otherwise happily generate
+      // "this week" predictions for a game that isn't actually this week.
+      if (seasonContext?.isByeWeek) return null;
       const result = await generateGamedayPreviewLLM({
         sources,
         dataContext,
@@ -88,15 +113,26 @@ const ARTIFACTS = [
     key: 'nationalStories',
     file: 'national-stories',
     async generate({ sources, dataContext, weekDir }) {
-      const stories = await generateNationalStoriesLLM({ sources, dataContext });
       const existing = await loadJson(weekDir, 'national-stories');
-      return { ...existing, stories };
+      const stories = await generateNationalStoriesLLM({ sources, dataContext });
+      // Phase-specific stories (Power Rankings, Freshman Impact Class,
+      // Progression Audit, Self-Scout, Championship Tactical Preview, First
+      // Four Out, Tale-of-the-Tape - see src/build.js's phaseStories) are
+      // deterministic and grounded directly in real data the LLM prompt was
+      // never told to reproduce - preserved ahead of the LLM's own stories,
+      // not overwritten by them.
+      const isPhaseStory = (s) => PHASE_STORY_IDS.has(s.id) || s.id?.startsWith('championship-tactical-preview-');
+      const preservedPhaseStories = (existing.stories ?? []).filter(isPhaseStory);
+      return { ...existing, stories: [...preservedPhaseStories, ...stories] };
     },
   },
   {
     key: 'teamReportArticle',
     file: 'team-report',
-    async generate({ sources, dataContext, weekDir }) {
+    async generate({ sources, dataContext, weekDir, seasonContext }) {
+      // Same bye-week reasoning as the other artifacts above - see
+      // src/build/teamReportArticle.js's isByeWeek branch in buildRecap.
+      if (seasonContext?.isByeWeek) return null;
       const article = await generateTeamReportArticleLLM({ sources, dataContext });
       const existing = await loadJson(weekDir, 'team-report');
       // recruiting/nextGame are pure data (see src/build.js), not narrative -
@@ -207,6 +243,7 @@ async function main() {
       loadJson(weekDir, 'team-report'),
     ]);
     const existingRecapShow = await loadJsonOrNull(weekDir, 'recap-show');
+    const seasonContext = await loadJsonOrNull(weekDir, 'season-context');
 
     const dataContext = buildDataContext({
       top25,
@@ -223,7 +260,7 @@ async function main() {
 
     for (const artifact of pending) {
       try {
-        const result = await artifact.generate({ sources, dataContext, snapshotId, weekDir, previousWeekDir });
+        const result = await artifact.generate({ sources, dataContext, snapshotId, weekDir, previousWeekDir, seasonContext });
         if (result === null) {
           console.log(`  [${snapshotId}] ${artifact.key}: nothing to generate this week, skipping`);
           continue;

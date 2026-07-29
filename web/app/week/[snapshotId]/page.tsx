@@ -28,9 +28,14 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
         {/* Team Spotlight and the Pundits Desk share one bordered container -
             two columns inside it (60% / 40%) rather than two separate cards. */}
         <section className="border border-border bg-surface">
-          <div className="h-[2px] w-full" style={{ background: teamSpotlight.team.colors.secondary ?? "#333" }} />
           <div className="grid grid-cols-1 items-start lg:grid-cols-[3fr_2fr] lg:divide-x lg:divide-border">
-            <div className="relative min-w-0 lg:sticky lg:top-6">
+            {/* z-10 (above the Gameday Crew column's default stacking)
+                keeps this on top while that panel's Reveal slides in from
+                the left underneath it - without it, the panel's own
+                translateX transform (which creates its own stacking
+                context) would paint over Team Spotlight while the two
+                visually overlap mid-animation. */}
+            <div className="relative z-10 min-w-0 lg:sticky lg:top-6">
               <Reveal>
                 <FlipCard front={<TeamSpotlight data={teamSpotlight} />} back={<BoxScore data={teamSpotlight} playerSpotlight={playerSpotlight} />} />
               </Reveal>
@@ -39,9 +44,15 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
                 matches the (usually taller) Team Spotlight column's height,
                 and flex-col + Reveal's flex-1 lets PunditsPanel's own
                 background fill that extra height instead of stopping short
-                partway down with plain panel background below it. */}
-            <div className="relative flex min-w-0 flex-col self-stretch bg-surface">
-              <Reveal delay={0.15} className="flex min-h-0 flex-1 flex-col">
+                partway down with plain panel background below it.
+                overflow-hidden clips the left-to-right slide-in to this
+                column's own bounds - z-index alone doesn't prevent it from
+                visually showing through Team Spotlight while THAT panel is
+                also mid-fade (partial opacity lets whatever's stacked
+                underneath bleed through, regardless of paint order), so the
+                slide needs to be physically contained instead. */}
+            <div className="relative flex min-w-0 flex-col self-stretch overflow-hidden bg-surface">
+              <Reveal delay={0.15} direction="left" className="flex min-h-0 flex-1 flex-col">
                 <PunditsPanel takes={pundits.takes} teamName={teamSpotlight.team.name.display} studioImage={studioImage} snapshotId={snapshotId} />
               </Reveal>
               {/* Left shadow so the Team Spotlight column reads as casting a

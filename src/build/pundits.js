@@ -599,9 +599,63 @@ function buildJordanBlake(seedBase, teamName, game, playerSpotlight, alsoNotable
   return { teamTake: chosen.teamTake, detailedSummary, trajectoryStreak };
 }
 
-export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame }, previousPundits) {
+// The fixed 4-persona roster, duplicated here (rather than importing from
+// buildPunditTakes' per-persona builders) since this bye-week path is a
+// completely separate construction from the normal per-storyline one below -
+// it doesn't touch any of buildKirkFowler/buildBigMo/etc., so the normal
+// (non-bye) path is unaffected by this branch existing at all.
+const BYE_WEEK_PERSONAS = [
+  { id: 'analyst', name: 'Kirk Fowler', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
+  { id: 'homer', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
+  { id: 'skeptic', name: 'Paul Rosenbaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
+  { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
+];
+
+// On the user's own bye week there's no game of theirs to grade - the crew
+// instead points to one notable result from around the country that week
+// (whatever `weeklyGames` resolved to - see the weeklyGamesWeek comment in
+// build.js for how that's chosen on a bye week specifically). Each
+// persona's running `data` (streak/grudgeTeam/etc.) is carried forward
+// untouched so next week's real takes pick back up exactly where they left
+// off, rather than resetting on the bye.
+function buildByeWeekPunditTakes(seedBase, teamName, weeklyGames, previousPundits) {
+  const notableGame = weeklyGames.length > 0 ? [...weeklyGames].sort((a, b) => (b.winnerEfficiency.totalYards ?? 0) - (a.winnerEfficiency.totalYards ?? 0))[0] : null;
+
+  const weekRecap = pick(`${seedBase}-bye-recap`, [
+    `${teamName} is off this week, so let's talk about what happened everywhere else.`,
+    `Bye week for ${teamName} - the rest of the country still played, so that's where the attention goes.`,
+  ]);
+
+  const teamTake = notableGame
+    ? pick(`${seedBase}-bye-take`, [
+        `With ${teamName} off, I'll point to ${notableGame.winner.name.display}'s ${notableGame.winnerScore}-${notableGame.loserScore} win over ${notableGame.loser.name.display} as the result worth your time this week.`,
+        `Nothing to grade for ${teamName} this week, but ${notableGame.winner.name.display} handling ${notableGame.loser.name.display} ${notableGame.winnerScore}-${notableGame.loserScore} is the game I'd point people to.`,
+      ])
+    : `With ${teamName} off and not much else jumping off the board this week, it's as good a week as any to rest up before the next one.`;
+
+  return BYE_WEEK_PERSONAS.map((persona) => {
+    const prev = findPrevious(previousPundits, persona.id);
+    return {
+      id: persona.id,
+      name: persona.name,
+      role: persona.role,
+      colors: persona.colors,
+      weekRecap,
+      teamTake,
+      verdict: 'On bye - back on the clock next week.',
+      detailedSummary: [`${teamName} doesn't play again until next week - nothing new to grade on that front.`],
+      memory: memoryLine(prev, null),
+      data: prev?.data ?? {},
+    };
+  });
+}
+
+export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame, weeklyGames, isByeWeek }, previousPundits) {
   const seedBase = teamSpotlight.snapshotId;
   const teamName = teamSpotlight.team.name.display;
+
+  if (isByeWeek) return buildByeWeekPunditTakes(seedBase, teamName, weeklyGames ?? [], previousPundits);
+
   const faller = biggestFaller(top25);
   const noNCTitle = top25.teams[0] ?? null;
   const game = teamSpotlight.game;
