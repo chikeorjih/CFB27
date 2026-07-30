@@ -125,22 +125,40 @@ function buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight) 
 // On the user's own bye week there's no game of theirs to recap - the show
 // opens instead on a notable result from around the country that week (see
 // the weeklyGamesWeek comment in build.js for which week that data comes
-// from on a bye). A separate segment builder rather than a branch inside
+// from on a bye), read through each persona's own established lens (same
+// idea as the main buildGameRecapSegment below, and buildByeWeekPunditTakes
+// in pundits.js): Marcus takes the trenches angle on the notable game, Paul
+// takes the current Top 25 board itself (independent of any one game - true
+// to his conference-supremacy fixation), Jordan takes the scoring/playmaker
+// angle. A separate segment builder rather than a branch inside
 // buildGameRecapSegment, so the normal (non-bye) game-recap path is
 // completely untouched by this existing at all.
-function buildByeWeekRecapSegment(seedBase, teamName, weeklyGames) {
+function buildByeWeekRecapSegment(seedBase, teamName, weeklyGames, top25) {
   const notableGame = weeklyGames.length > 0 ? [...weeklyGames].sort((a, b) => (b.winnerEfficiency.totalYards ?? 0) - (a.winnerEfficiency.totalYards ?? 0))[0] : null;
+  const secCount = top25.teams.filter((t) => t.team.conference === 'SEC').length;
 
   const opener = pick(`${seedBase}-bye-show-open`, [
     `Welcome back to GameDay Final. ${teamName} is on a bye this week, so let's turn to what happened everywhere else.`,
     `${teamName} gets the week off, which means the rest of the country takes center stage on tonight's show.`,
   ]);
 
+  const paulLine = pick(`${seedBase}-bye-show-paul`, [
+    `A bye week doesn't change the board, Kirk - ${secCount} SEC teams in this week's Top 25, same as it's been all year.`,
+    `While ${teamName}'s off, the only story that matters to me is ${secCount} SEC teams still ranked. That doesn't take a week off.`,
+  ]);
+
   if (!notableGame) {
     return {
       id: 'game-recap',
       heading: 'Around the Country',
-      lines: [say(KIRK, opener), say(KIRK, `Quiet week out there too - we'll have a full slate to break down again once ${teamName} is back on the field.`)],
+      lines: [
+        say(KIRK, opener),
+        say(PAUL, paulLine),
+        say(JORDAN, pick(`${seedBase}-bye-show-jordan-quiet`, [
+          `Quiet week out there, but that just means somebody's due for a big one once the slate turns back over, hahaha!`,
+          `Nothing jumping off the board for me this week - but I'll take the week off from looking for the next star too.`,
+        ])),
+      ],
     };
   }
 
@@ -155,6 +173,11 @@ function buildByeWeekRecapSegment(seedBase, teamName, weeklyGames) {
     lines: [
       say(KIRK, opener),
       say(MARCUS, trenchLine),
+      say(KIRK, pick(`${seedBase}-bye-show-kirk-handoff`, [
+        `Paul, anything change your mind with a week like this?`,
+        `Paul, does a week like this move the needle for you at all?`,
+      ])),
+      say(PAUL, paulLine),
       say(JORDAN, pick(`${seedBase}-bye-show-jordan`, [
         `${notableGame.winnerScore} points for ${notableGame.winner.name.display} - that's the kind of performance that gets people talking on a bye week, hahaha!`,
         `Nothing wrong with ${notableGame.winner.name.display} putting on a show while we wait on ${teamName} to get back at it.`,
@@ -373,7 +396,7 @@ export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiti
   const riser = biggestRiser(top25);
 
   const segments = [
-    isByeWeek ? buildByeWeekRecapSegment(seedBase, teamName, weeklyGames ?? []) : buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight),
+    isByeWeek ? buildByeWeekRecapSegment(seedBase, teamName, weeklyGames ?? [], top25) : buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight),
     buildConferenceDebateSegment(seedBase, top25),
     buildSurviveAdvanceSegment(seedBase, faller),
     buildDarkHorseSegment(seedBase, riser),
@@ -466,7 +489,12 @@ export async function generateRecapShowLLM({ sources, dataContext }) {
     'Also include a natural opening "game of the week" segment recapping the spotlighted game, and a short sign-off segment teasing what is next.',
     'Apply the counter-narrative filter throughout: every positive storyline needs a paired real negative metric from the data.',
     'helmetStickers: each of the 4 personas independently picks ONE standout TEAM from anywhere in the real data provided (the spotlighted team, a Top 25 team, or a team from otherNotableResultsThisWeek) - not necessarily the same team as each other, and not necessarily the spotlighted team. Use that team\'s real name/short/colors from the data. statLine is a short real stat line justifying the pick (e.g. "41-21, 512 total yds"). reason is 1-2 sentences in that persona\'s voice.',
-  ].join('\n');
+    dataContext.isByeWeek
+      ? 'This is a BYE WEEK for the spotlighted team - dataContext.game is null and MUST stay that way; do not invent a game for them. Replace the opening "game of the week" segment with one about the bye itself: acknowledge the team is off, then have each of the four personas react through their own established lens to something else real in the data (otherNotableResultsThisWeek, top25, or nextGame) - not the same point restated four times. The Big Three macro/micro/personnel segments should draw on national storylines (Top 25 movement, other real results) rather than the spotlighted team\'s own game, since there is none this week.'
+      : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const outputContractDescription =
     'Return {"title": "GameDay Final", "segments": [...], "helmetStickers": [...]} exactly as described above. Each line/pick only needs personaId, not a speaker name field - that is added programmatically from personaId. Do not include a top25Ticker field - that is added separately.';

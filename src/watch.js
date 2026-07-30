@@ -111,6 +111,7 @@ async function runPipeline(filePath) {
     return;
   }
   await runStep('generate-narratives', 'src/generateNarratives.js');
+  await runStep('generate-hero-image', 'src/generateHeroImage.js');
   await logLine('Run complete.\n');
 }
 

@@ -56,6 +56,12 @@ const SEASON_GAME_FIELDS = [
   // Weather narrative signal - real per-game conditions (already-played
   // games only; there's no separate "forecast" for the next unplayed one).
   'WindSpeed', 'PrecipitationChance', 'PrecipitationIntensity', 'Temperature', 'Weather',
+  // No real kickoff-time field exists in this table (checked - there isn't
+  // one). DayOfWeek is the closest real signal for day-vs-night lighting:
+  // real college football's non-Saturday games are essentially always
+  // night games, while Saturday spans every time slot and genuinely can't
+  // be narrowed further from what's captured here.
+  'DayOfWeek',
 ];
 
 const TEAM_STATS_FIELDS = [

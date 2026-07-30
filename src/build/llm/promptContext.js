@@ -19,10 +19,11 @@ function isNeutralSiteGame(teamSpotlight, neutralStadiumRows) {
   });
 }
 
-export function buildDataContext({ top25, teamSpotlight, playerSpotlight, teamReport, recapShow, narrativeContext, neutralStadiumRows, archivedWeekCount }) {
+export function buildDataContext({ top25, teamSpotlight, playerSpotlight, teamReport, recapShow, narrativeContext, neutralStadiumRows, archivedWeekCount, isByeWeek }) {
   return {
     team: teamSpotlight.team,
     game: teamSpotlight.game,
+    isByeWeek: !!isByeWeek,
     isNeutralSiteGame: isNeutralSiteGame(teamSpotlight, neutralStadiumRows),
     playerSpotlight: {
       spotlight: playerSpotlight.spotlight,
@@ -53,6 +54,11 @@ export function formatDataAvailabilityNotes(dataContext) {
     'clutch_rating: NOT AVAILABLE as a literal field - do not invent a numeric "clutch rating." Speak qualitatively about composure only if it is clearly grounded in other real data provided below.',
     `season-over-season history: only ${dataContext.archivedWeekCount} week(s) of this tool's own archive exist - do not claim a longer week-over-week trend than that. All-time rivalry records under "rivalries" ARE real and may be cited in full - they come from the save file itself, not this tool's archive.`,
   ];
+  if (dataContext.isByeWeek) {
+    notes.push(
+      'isByeWeek: true - the user\'s own team has NO game this week. Do not describe them playing, winning, or losing this week. Reference otherNotableResultsThisWeek (real games from around the country) or nextGame (their real upcoming opponent) instead, each persona in their own voice - do not have every persona repeat the same point.'
+    );
+  }
   if (!dataContext.currentInjuries || dataContext.currentInjuries.length === 0) {
     notes.push('injuries: none currently reported on the roster - do not invent an injury storyline this week.');
   }

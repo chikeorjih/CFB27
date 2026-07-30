@@ -8,6 +8,7 @@
     "snapshot": "node src/snapshot.js",
     "build": "node src/build.js",
     "generate-narratives": "node src/generateNarratives.js",
+    "generate-hero-image": "node src/generateHeroImage.js",
     "watch": "node src/watch.js",
     "list-tables": "node src/listTables.js"
   },

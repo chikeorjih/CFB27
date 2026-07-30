@@ -82,7 +82,7 @@ export interface TeamSpotlightGame {
   isHome: boolean;
   result: 'W' | 'L' | 'T';
   score: { us: number; opponent: number; margin: number };
-  date: { month: number; day: number };
+  date: { month: number; day: number; dayOfWeek: string | null };
   attendance: number | null;
   quarterFlow: QuarterFlowPoint[];
   efficiency: EfficiencyBlock;
@@ -103,6 +103,7 @@ export interface PlayerStatLine {
   playerId: number;
   name: string;
   position: string;
+  jerseyNumber: number | null;
   statType: 'GameOffensiveStats' | 'GameDefensiveStats' | 'GameOLineStats' | 'GameKickingStats';
   gameRating: number | null;
   stats: Record<string, number>;
@@ -381,6 +382,11 @@ export interface PlayoffBracketData {
   byes: PlayoffSeed[];
   firstRound: PlayoffMatchup[];
   method: string;
+}
+
+export interface HeroImageMeta {
+  generatedAt: string;
+  prompt: string;
 }
 
 export interface Manifest {

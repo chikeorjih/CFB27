@@ -360,7 +360,7 @@ function buildTeamSpotlight(snap, teamsById, conferenceByTeamId, phase, isByeWee
       isHome,
       result,
       score: { us: ourScore, opponent: oppScore, margin },
-      date: { month: game.GameDateMonth, day: game.GameDateDay },
+      date: { month: game.GameDateMonth, day: game.GameDateDay, dayOfWeek: game.DayOfWeek ?? null },
       attendance: game.Attendance ?? null,
       quarterFlow: quarterFlow(game, isHome),
       efficiency,
@@ -604,6 +604,23 @@ const GAMEDAY_PICK_PERSONAS = [
   { personaId: 'insider', speaker: 'Jordan Blake' },
 ];
 
+// Looks up the real outcome of a specific (week, teamA, teamB) matchup
+// directly from the current snapshot's own SeasonGame archive - which
+// already holds the full season's schedule/results (every week, not just
+// "this" one), so the latest snapshot alone is enough to resolve any prior
+// week's game. Returns null (not resolvable yet, or a tie - there's no
+// winner to grade a pick against) rather than guessing.
+function resolveMatchupWinner(seasonGames, week, teamAId, teamBId) {
+  const game = seasonGames.find((g) => {
+    const home = g.HomeTeamRef?.rowNumber;
+    const away = g.AwayTeamRef?.rowNumber;
+    return g.SeasonWeek === week && ((home === teamAId && away === teamBId) || (home === teamBId && away === teamAId));
+  });
+  if (!game || !game.GameStatus || game.GameStatus === 'Unplayed' || !game.HasBeenPublished) return null;
+  if (game.HomeScore == null || game.AwayScore == null || game.HomeScore === game.AwayScore) return null;
+  return game.HomeScore > game.AwayScore ? game.HomeTeamRef.rowNumber : game.AwayTeamRef.rowNumber;
+}
+
 // Recomputed from scratch on every build run - deliberately NOT an
 // incremental "read last week's already-frozen tally and add one grade"
 // accumulator. That was the first version of this function, and it had a
@@ -617,34 +634,46 @@ const GAMEDAY_PICK_PERSONAS = [
 // most a few dozen weeks, each just two small JSON reads - not worth
 // optimizing away.
 //
-// Each prediction is resolved against its actual outcome by explicit
-// (week, opponentId) identity, not by assuming it resolves in "whichever
-// archived snapshot comes next" - the watcher can legitimately skip
-// archiving a week (a save synced late, the watcher was offline, etc. -
-// see watch.js's already-archived gate), so array-adjacency alone isn't a
-// safe stand-in for "the outcome of this specific predicted game." Matching
-// on the real week number also guards against a rematch against the same
-// opponent later in the season being paired with the wrong week's pick.
-async function buildSeasonPickTally(priorWeekOutDirs, currentWeekOutDir, currentTeamSpotlight) {
+// Tracks each persona's record picking the national Big Game of the Week
+// (bigGame), not the user's own team's game - the marquee matchup is the
+// one every persona picks a side of neutrally (see buildBigGameOfTheWeek/
+// buildMatchupPicks), so it's the fairer, more universally-meaningful
+// record to keep than "did you correctly predict the user's own team,"
+// which the personas are otherwise expected to be biased about (Marcus's
+// homer lean, in particular). Resolved via resolveMatchupWinner above
+// against the *current* snapshot's own full-season SeasonGame data, not by
+// assuming a past week's own recap ever recorded that specific matchup's
+// result - the marquee matchup is somebody else's game, not the user's, so
+// there's no team-spotlight-style artifact anywhere that already tracks it.
+async function buildSeasonPickTally(priorWeekOutDirs, currentWeekOutDir, seasonGames) {
   const tally = new Map(GAMEDAY_PICK_PERSONAS.map((p) => [p.personaId, { personaId: p.personaId, speaker: p.speaker, correct: 0, incorrect: 0 }]));
   const allWeekOutDirs = [...priorWeekOutDirs, currentWeekOutDir];
 
-  const playedGames = [];
-  for (let i = 1; i < allWeekOutDirs.length; i++) {
-    const isCurrentWeek = i === allWeekOutDirs.length - 1;
-    const spotlight = isCurrentWeek ? currentTeamSpotlight : await loadJson(allWeekOutDirs[i], 'team-spotlight').catch(() => null);
-    if (spotlight?.game && spotlight.week != null) playedGames.push({ week: spotlight.week, game: spotlight.game });
-  }
-
+  // The same real matchup can legitimately get rediscovered as Big Game of
+  // the Week across more than one week's preview before it's actually
+  // played - buildUpcomingTop25Games resolves each ranked team's own next
+  // *unplayed* game, which can stay "next" across several builds in a row,
+  // and selectBigGameOfTheWeek's repeat-avoidance only ever guards against
+  // repeating *last* week's specific pick, not any still-upcoming matchup
+  // previewed further back. Keyed by (week, the two team ids) so every real
+  // game only ever contributes to the tally once no matter how many week-
+  // folders previewed it - later previews of the same still-unplayed
+  // matchup overwrite earlier ones here, since a preview closer to kickoff
+  // is the more meaningful "final" prediction to grade.
+  const latestBigGameByMatchup = new Map();
   for (const weekOutDir of allWeekOutDirs) {
     const predicting = await loadJson(weekOutDir, 'gameday-preview').catch(() => null);
-    if (!predicting?.picks?.length || !predicting.opponent || predicting.week == null) continue;
+    const bigGame = predicting?.bigGame;
+    if (!bigGame?.picks?.length || !bigGame.home || !bigGame.away || bigGame.week == null) continue;
+    const key = `${bigGame.week}-${[bigGame.home.id, bigGame.away.id].sort((a, b) => a - b).join('-')}`;
+    latestBigGameByMatchup.set(key, bigGame);
+  }
 
-    const resolved = playedGames.find((p) => p.week === predicting.week && p.game.opponent.id === predicting.opponent.id);
-    if (!resolved) continue;
+  for (const bigGame of latestBigGameByMatchup.values()) {
+    const actualWinnerId = resolveMatchupWinner(seasonGames, bigGame.week, bigGame.home.id, bigGame.away.id);
+    if (actualWinnerId == null) continue;
 
-    const actualWinnerId = resolved.game.result === 'W' ? predicting.userTeam.id : predicting.opponent.id;
-    for (const pick of predicting.picks) {
+    for (const pick of bigGame.picks) {
       const entry = tally.get(pick.personaId);
       if (!entry) continue;
       if (pick.teamId === actualWinnerId) entry.correct++;
@@ -674,6 +703,7 @@ function buildPlayerSpotlight(snap, isByeWeek) {
       playerId: player.index,
       name: `${player.FirstName} ${player.LastName}`,
       position: player.Position,
+      jerseyNumber: player.JerseyNum ?? null,
       statType: entry.statType,
       gameRating: entry.stats.GAMERATING ?? null,
       stats: entry.stats,
@@ -943,7 +973,7 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
   // can never be safely frozen the way narrative prose can. If this week's
   // narrative is otherwise preserved (LLM-generated), only the pickTally
   // field gets refreshed in place; everything else is left untouched.
-  const pickTally = await buildSeasonPickTally(priorWeekOutDirs ?? [], weekOutDir, teamSpotlight);
+  const pickTally = await buildSeasonPickTally(priorWeekOutDirs ?? [], weekOutDir, SeasonGame);
 
   if (narrativeMeta.gamedayPreview?.source === 'llm') {
     const existingGamedayPreview = await loadJson(weekOutDir, 'gameday-preview').catch(() => null);
@@ -966,8 +996,16 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
   // The snapshot's own meta.week is "CurrentWeek" from the save (can be
   // mid-week, ahead of the last completed game). The team-spotlight's game
   // week is the actual last-played game, which is what's shown throughout
-  // the page - return it so the week selector labels match.
-  return teamSpotlight.week;
+  // the page - return it so the week selector/image-selection labels
+  // (always "gameWeek + 1") match. teamSpotlight.week is null both during
+  // preseason (no concept of "this week" yet - genuinely no fallback week
+  // number makes sense) and on a bye week (there IS a real current week,
+  // there's just no game to point to) - a bye needs its own fallback of
+  // meta.week - 1 so "+1" reconstructs meta.week itself, same as every
+  // played week already does by construction. Without this, a bye week's
+  // label fell back to raw meta.week (no -1), which "+1" then displayed one
+  // full week ahead of where the bye actually falls in the schedule.
+  return teamSpotlight.week ?? (seasonContext.isByeWeek ? meta.week - 1 : null);
 }
 
 async function main() {

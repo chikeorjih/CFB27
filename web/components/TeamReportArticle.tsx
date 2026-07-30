@@ -1,6 +1,8 @@
-import type { NationalStory, PlayerSpotlightData, TeamReportData } from "@/lib/types";
+import type { HeroImageMeta, NationalStory, PlayerSpotlightData, TeamReportData } from "@/lib/types";
 import { PlayerSpotlight } from "./PlayerSpotlight";
 import { NationalStories } from "./NationalStories";
+import { HeroImagePlaceholder } from "./HeroImagePlaceholder";
+import { HeroImage } from "./HeroImage";
 import { OnLogo } from "./OnLogo";
 
 const SECTION_LABELS = ["The Recap", "On The Trail", "Looking Ahead"] as const;
@@ -21,19 +23,23 @@ function SidebarStat({ label, value, sub }: { label: string; value: string; sub?
 }
 
 export function TeamReportArticle({
+  snapshotId,
   teamName,
   nickname,
   colors,
   report,
   playerSpotlight,
   nationalStories,
+  heroImageMeta,
 }: {
+  snapshotId: string;
   teamName: string;
   nickname: string | null;
   colors: { primary: string | null; secondary: string | null };
   report: TeamReportData;
   playerSpotlight: PlayerSpotlightData;
   nationalStories: NationalStory[];
+  heroImageMeta: HeroImageMeta | null;
 }) {
   const paragraphs = [report.article.recap, report.article.recruiting, report.article.outlook];
   const today = new Date(report.generatedAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
@@ -62,6 +68,21 @@ export function TeamReportArticle({
             {teamName}: The Recruiting Trail, The Recap, The Road Ahead
           </h2>
           <p className="mt-1 text-xs text-muted">By The Beat Desk · {today}</p>
+
+          {playerSpotlight.spotlight && (
+            <div className="mt-6">
+              {heroImageMeta ? (
+                <HeroImage
+                  snapshotId={snapshotId}
+                  playerName={playerSpotlight.spotlight.name}
+                  jerseyNumber={playerSpotlight.spotlight.jerseyNumber}
+                  teamColors={spotlightColors}
+                />
+              ) : (
+                <HeroImagePlaceholder />
+              )}
+            </div>
+          )}
 
           <div className="mt-6 space-y-6">
             {paragraphs.map((text, i) => (

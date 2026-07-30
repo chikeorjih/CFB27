@@ -62,12 +62,19 @@ export function derivePhase({ week, stage, weekType }) {
 // games left ever" (season/career over). Reuses the same team-ref-matching
 // shape as findNextGameForTeam (src/build.js) rather than introducing a
 // second way to test "is this team in this SeasonGame row."
+//
+// currentWeek (meta.week) is 1-indexed; SeasonGame.SeasonWeek is 0-indexed -
+// the "-1" here is that conversion. Without it, this compared the two
+// numbering systems directly and got the bye-detection off by a full week
+// (e.g. incorrectly calling a week with an already-played game a bye, while
+// missing the real bye a week later).
 export function deriveByeWeek(seasonGames, userTeamId, currentWeek) {
   if (currentWeek == null) return false;
+  const seasonWeek = currentWeek - 1;
   return !seasonGames.some((g) => {
     const isHome = g.HomeTeamRef?.rowNumber === userTeamId;
     const isAway = g.AwayTeamRef?.rowNumber === userTeamId;
-    return (isHome || isAway) && g.SeasonWeek === currentWeek;
+    return (isHome || isAway) && g.SeasonWeek === seasonWeek;
   });
 }
 

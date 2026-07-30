@@ -611,50 +611,127 @@ const BYE_WEEK_PERSONAS = [
   { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
 ];
 
-// On the user's own bye week there's no game of theirs to grade - the crew
-// instead points to one notable result from around the country that week
-// (whatever `weeklyGames` resolved to - see the weeklyGamesWeek comment in
-// build.js for how that's chosen on a bye week specifically). Each
-// persona's running `data` (streak/grudgeTeam/etc.) is carried forward
-// untouched so next week's real takes pick back up exactly where they left
-// off, rather than resetting on the bye.
-function buildByeWeekPunditTakes(seedBase, teamName, weeklyGames, previousPundits) {
+// On the user's own bye week there's no game of theirs to grade - each
+// persona instead comments through their own established lens (same data-
+// source-per-persona idea as buildKirkFowler/buildBigMo/buildPaulRosenbaum/
+// buildJordanBlake above, just applied to bye-week material): Kirk and
+// Marcus both read the notable result from around the country
+// (weeklyGames - see the weeklyGamesWeek comment in build.js for how that's
+// chosen on a bye), but through different lenses (overall efficiency vs.
+// the trenches); Paul reads the current Top 25 board itself (independent of
+// any single game, true to his conference-supremacy fixation); Jordan reads
+// whichever of the two data sources actually has a playmaker-friendly angle
+// (a big scoring number, or a Big Ten team in the poll). This is what keeps
+// the four takes from reading as the same sentence four times, same as the
+// non-bye path already ensures. Each persona's running `data` (streak/
+// grudgeTeam/etc.) is carried forward untouched so next week's real takes
+// pick back up exactly where they left off, rather than resetting on the bye.
+function buildByeWeekPunditTakes(seedBase, teamName, weeklyGames, top25, nextGame, previousPundits) {
   const notableGame = weeklyGames.length > 0 ? [...weeklyGames].sort((a, b) => (b.winnerEfficiency.totalYards ?? 0) - (a.winnerEfficiency.totalYards ?? 0))[0] : null;
+  const secCount = top25.teams.filter((t) => t.team.conference === 'SEC').length;
+  const topTeam = top25.teams[0] ?? null;
+  const michigan = top25.teams.find((t) => t.team.name.display === 'Michigan');
+  const lookaheadClause = nextGame ? ` before ${teamName} is back at it against ${nextGame.opponentName}` : '';
 
-  const weekRecap = pick(`${seedBase}-bye-recap`, [
-    `${teamName} is off this week, so let's talk about what happened everywhere else.`,
-    `Bye week for ${teamName} - the rest of the country still played, so that's where the attention goes.`,
-  ]);
-
-  const teamTake = notableGame
-    ? pick(`${seedBase}-bye-take`, [
-        `With ${teamName} off, I'll point to ${notableGame.winner.name.display}'s ${notableGame.winnerScore}-${notableGame.loserScore} win over ${notableGame.loser.name.display} as the result worth your time this week.`,
-        `Nothing to grade for ${teamName} this week, but ${notableGame.winner.name.display} handling ${notableGame.loser.name.display} ${notableGame.winnerScore}-${notableGame.loserScore} is the game I'd point people to.`,
-      ])
-    : `With ${teamName} off and not much else jumping off the board this week, it's as good a week as any to rest up before the next one.`;
-
-  return BYE_WEEK_PERSONAS.map((persona) => {
+  function take(persona, opts) {
     const prev = findPrevious(previousPundits, persona.id);
     return {
       id: persona.id,
       name: persona.name,
       role: persona.role,
       colors: persona.colors,
-      weekRecap,
-      teamTake,
-      verdict: 'On bye - back on the clock next week.',
-      detailedSummary: [`${teamName} doesn't play again until next week - nothing new to grade on that front.`],
+      weekRecap: opts.weekRecap,
+      teamTake: opts.teamTake,
+      verdict: opts.verdict,
+      detailedSummary: opts.detailedSummary,
       memory: memoryLine(prev, null),
       data: prev?.data ?? {},
     };
-  });
+  }
+
+  const kirk = notableGame
+    ? {
+        weekRecap: pick(`${seedBase}-bye-kirk-recap`, [
+          `Quiet week for ${teamName}, so let's break down tape from elsewhere.`,
+          `No game to grade for ${teamName} this week - plenty of film from around the country to dig into instead.`,
+        ]),
+        teamTake: `${notableGame.winner.name.display}'s ${notableGame.winnerScore}-${notableGame.loserScore} win over ${notableGame.loser.name.display} is the cleanest performance on the board this week - that's a team playing complete, disciplined football.`,
+        verdict: 'Nothing to grade for us this week.',
+        detailedSummary: [`With no tape on ${teamName} to break down${lookaheadClause}, the eye test turns elsewhere for the week.`],
+      }
+    : {
+        weekRecap: `${teamName} is off this week - not much to grade anywhere on the board.`,
+        teamTake: `A quiet week across the board gives the coaching staff a real chance to self-scout without game-week pressure.`,
+        verdict: 'Nothing to grade for us this week.',
+        detailedSummary: [`Bye weeks are for fixing what tape already showed${lookaheadClause}.`],
+      };
+
+  const marcus = notableGame
+    ? {
+        weekRecap: pick(`${seedBase}-bye-marcus-recap`, [
+          `${teamName}'s off, so I'm watching trenches everywhere else this week (laughs).`,
+          `No game for my guys this week, so let's talk about who was winning up front around the country.`,
+        ]),
+        teamTake: `${notableGame.winner.name.display} put up ${notableGame.winnerEfficiency.rushingYards ?? notableGame.winnerScore} on the ground against ${notableGame.loser.name.display} - that's a front five moving grown men off the football, bye week or not.`,
+        verdict: 'Respect the trenches, even on a bye.',
+        detailedSummary: [`Every week there's a line of scrimmage worth talking about somewhere - this week it just wasn't ${teamName}'s.`],
+      }
+    : {
+        weekRecap: `${teamName}'s on a bye - good week for my guys up front to get healthy (laughs).`,
+        teamTake: `Bye week's a blessing for the O-line room - bumps and bruises heal, technique gets cleaned up.`,
+        verdict: 'Rest week for the trenches.',
+        detailedSummary: [`Can't grade gap integrity off a bye${lookaheadClause} - but the extra practice reps never hurt.`],
+      };
+
+  const paul = topTeam
+    ? {
+        weekRecap: pick(`${seedBase}-bye-paul-recap`, [
+          `${teamName} being off doesn't change the only thing that matters - ${secCount} SEC teams in this week's Top 25.`,
+          `While ${teamName}'s idle, let's talk about the board: ${secCount} SEC teams ranked, same as every week.`,
+        ]),
+        teamTake: `${topTeam.team.name.display} sitting at No. 1${topTeam.team.conference === 'SEC' ? ' is exactly what happens when the SEC runs the sport' : ' outside the SEC is cute - ask me again after they play someone real'}.`,
+        verdict: `The board doesn't take a bye week.`,
+        detailedSummary: [`A bye week is a good time to remember the board doesn't care whether ${teamName} played or not - the SEC's case makes itself every single week.`],
+      }
+    : {
+        weekRecap: `${teamName} on a bye doesn't move my opinion of anyone else one inch.`,
+        teamTake: `Nobody's proven anything new this week - least of all a team that didn't even play.`,
+        verdict: 'No games, no change of heart.',
+        detailedSummary: [`I'll have plenty to say once ${teamName} is back on the field${lookaheadClause}.`],
+      };
+
+  const jordan = notableGame
+    ? {
+        weekRecap: michigan
+          ? pick(`${seedBase}-bye-jordan-recap`, [
+              `${teamName}'s on a bye, but Michigan's still sitting pretty at No. ${michigan.rank} - I see you (laughs).`,
+              `Bye week for us, but the Big Ten's still doing Big Ten things - Michigan at No. ${michigan.rank}.`,
+            ])
+          : `${teamName}'s off this week, so I went looking for a playmaker somewhere else to get excited about.`,
+        teamTake: `${notableGame.winner.name.display} hanging ${notableGame.winnerScore} on somebody is exactly the kind of showcase I love watching, even when it's not our guys.`,
+        verdict: 'Still found some swagger this week.',
+        detailedSummary: [`There's always a playmaker somewhere worth talking about${lookaheadClause} - this week it just wasn't in ${teamName}'s box score.`],
+      }
+    : {
+        weekRecap: `${teamName}'s off, so I'm just out here missing football for a week (laughs).`,
+        teamTake: `Bye weeks are rough when you love the game this much - but it makes the return that much sweeter.`,
+        verdict: 'Missing the speed and swagger already.',
+        detailedSummary: [`Give it a week${lookaheadClause} - somebody on this roster is due for a moment.`],
+      };
+
+  return [
+    take(BYE_WEEK_PERSONAS[0], kirk),
+    take(BYE_WEEK_PERSONAS[1], marcus),
+    take(BYE_WEEK_PERSONAS[2], paul),
+    take(BYE_WEEK_PERSONAS[3], jordan),
+  ];
 }
 
 export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recruiting, nextGame, weeklyGames, isByeWeek }, previousPundits) {
   const seedBase = teamSpotlight.snapshotId;
   const teamName = teamSpotlight.team.name.display;
 
-  if (isByeWeek) return buildByeWeekPunditTakes(seedBase, teamName, weeklyGames ?? [], previousPundits);
+  if (isByeWeek) return buildByeWeekPunditTakes(seedBase, teamName, weeklyGames ?? [], top25, nextGame, previousPundits);
 
   const faller = biggestFaller(top25);
   const noNCTitle = top25.teams[0] ?? null;
@@ -846,12 +923,17 @@ export async function generatePunditTakesLLM({ sources, dataContext }, previousP
     '- teamTake: their specific take on the spotlighted team this week, grounded in the real data provided.',
     '- verdict: a short punchy 3-8 word tagline capturing their take.',
     '- detailedSummary: 2-4 short paragraphs expanding on teamTake with specific grounded stats (at least 2 real data points per the storytelling instructions\' statistical-grounding rule).',
+    dataContext.isByeWeek
+      ? 'This is a BYE WEEK for the spotlighted team - dataContext.game is null and MUST stay that way in every persona\'s take. Do not describe them playing, winning, or losing. Instead, each persona should comment through their own established lens on something else real in the data - otherNotableResultsThisWeek (a specific other game), top25 (the poll board itself - a natural angle for Paul\'s conference-supremacy voice), or nextGame (their real upcoming opponent, for a forward-looking angle). Critically, the four takes must be genuinely different from each other - different angle, different data point, different phrasing - not four restatements of "we\'re on a bye."'
+      : null,
     previousPundits
       ? `Last week, each persona said (for continuity - reference/build on this where natural, e.g. "last week I said X, this week..."): ${JSON.stringify(
           previousPundits.takes.map((t) => ({ personaId: t.id, verdict: t.verdict, teamTake: t.teamTake }))
         )}`
       : 'This is the first week of coverage - no prior takes exist to reference.',
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const outputContractDescription =
     'Return {"takes": [...]} with exactly 4 entries, one per personaId ("analyst", "homer", "skeptic", "insider"), each with weekRecap/teamTake/verdict/detailedSummary as described above. Do not include id/name/role/colors - those are added programmatically.';

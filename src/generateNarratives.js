@@ -46,15 +46,11 @@ const ARTIFACTS = [
   {
     key: 'pundits',
     file: 'pundits',
-    async generate({ sources, dataContext, snapshotId, weekDir, previousWeekDir, seasonContext }) {
-      // Bye week: the deterministic build already wrote bye-aware takes
-      // (see src/build/pundits.js's buildByeWeekPunditTakes) that
-      // correctly frame "no game this week" as a bye, not as preseason or
-      // season's-end - the general-purpose LLM prompt has no such signal
-      // and would likely get that framing wrong, so it's skipped entirely
-      // rather than risk overwriting a correct deterministic take with an
-      // incorrect LLM-generated one.
-      if (seasonContext?.isByeWeek) return null;
+    async generate({ sources, dataContext, snapshotId, weekDir, previousWeekDir }) {
+      // Bye week: dataContext.isByeWeek (see promptContext.js) tells the
+      // model not to describe the user's team playing and to keep each
+      // persona's take distinct - see the bye-week instructions appended in
+      // generatePunditTakesLLM below.
       let previousPundits = null;
       if (previousWeekDir) {
         try {
@@ -72,10 +68,8 @@ const ARTIFACTS = [
   {
     key: 'recapShow',
     file: 'recap-show',
-    async generate({ sources, dataContext, weekDir, seasonContext }) {
-      // Same bye-week reasoning as the pundits artifact above - see
-      // src/build/recapShow.js's buildByeWeekRecapSegment.
-      if (seasonContext?.isByeWeek) return null;
+    async generate({ sources, dataContext, weekDir }) {
+      // Same bye-week reasoning as the pundits artifact above.
       const result = await generateRecapShowLLM({ sources, dataContext });
       const existing = await loadJson(weekDir, 'recap-show');
       // top25Ticker is pure formatting of already-real data (see
@@ -254,6 +248,7 @@ async function main() {
       narrativeContext,
       neutralStadiumRows,
       archivedWeekCount: i + 1,
+      isByeWeek: seasonContext?.isByeWeek,
     });
 
     const model = process.env.CFB27_LLM_MODEL || 'gemini-2.5-flash';

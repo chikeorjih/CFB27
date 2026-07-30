@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { GamedayPreviewData, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PunditsData, RecapShowData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
+import type { GamedayPreviewData, HeroImageMeta, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PunditsData, RecapShowData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
 
 // The parser (../src/snapshot.js + ../src/build.js) writes here. This app
 // only reads it - re-run `npm run snapshot` + `npm run build` in the repo
@@ -32,3 +32,15 @@ export const getGamedayPreview = (snapshotId: string) => loadJson<GamedayPreview
 export const getNationalStories = (snapshotId: string) => loadJson<NationalStoriesData>('weeks', snapshotId, 'national-stories');
 export const getSeasonContext = (snapshotId: string) => loadJson<SeasonContext>('weeks', snapshotId, 'season-context');
 export const getPlayoffBracket = (snapshotId: string) => loadJson<PlayoffBracketData>('weeks', snapshotId, 'playoff-bracket');
+
+// Unlike every getter above, a missing hero-image.json is the expected
+// default state (no image provider configured, a bye week with nothing to
+// depict, or generation just hasn't run yet for this week) rather than a
+// real error - callers branch on null to fall back to HeroImagePlaceholder.
+export async function getHeroImageMeta(snapshotId: string): Promise<HeroImageMeta | null> {
+  try {
+    return await loadJson<HeroImageMeta>('weeks', snapshotId, 'hero-image');
+  } catch {
+    return null;
+  }
+}

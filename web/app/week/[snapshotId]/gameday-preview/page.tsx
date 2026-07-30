@@ -116,7 +116,7 @@ function UpcomingGameCard({ game }: { game: GamedayPreviewOtherGame }) {
 function PickTallyCard({ tally }: { tally: PickTallyEntry[] }) {
   return (
     <div className="mt-3 shrink-0 border border-border bg-black/60 p-4 shadow-lg shadow-black/50 backdrop-blur-xl">
-      <p className="eyebrow mb-3 text-[10px] text-white/50">Season Pick Record</p>
+      <p className="eyebrow mb-3 text-[10px] text-white/50">Season Pick Record · Game of the Week</p>
       <div className="grid grid-cols-4 gap-3">
         {tally.map((entry) => {
           const photo = PUNDIT_PHOTOS[entry.personaId];
