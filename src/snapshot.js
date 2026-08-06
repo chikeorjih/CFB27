@@ -173,18 +173,31 @@ async function buildRosterGameLogs(franchise, tableCache, roster) {
   return logs;
 }
 
-// Resolves only the franchise team's committed recruits (not the other 142
-// teams') by following Team.CommittedPlayers, then looking their details up
-// in the already-read lite Player rows - no extra table scan needed.
-async function resolveCommits(tableCache, userTeam, playersByIndex) {
-  if (!userTeam.CommittedPlayersRef?.tableId) return [];
-  const arrRow = await resolveRef(tableCache, userTeam.CommittedPlayersRef);
+// Team.CommittedPlayers looked like the obvious source for this but is
+// empty all season in practice - it only gets populated once a recruit is
+// formally signed (converted to a real roster-eligible Player row), not at
+// verbal commitment. Real in-season commitments instead live in the
+// RecruitingBoard -> Recruit chain: RecruitingBoard[teamIndex].Recruits is
+// a per-team array of Recruit refs (same team-index-as-row-number
+// convention as CommittedPlayers/Roster), each Recruit has a RecruitStage
+// ('HardCommitted'/'SoftCommitted' for real commits, 'Top10'/'Top5'/'Top3'/
+// 'Battle' for uncommitted recruits still deciding) and a Player ref for
+// the prospect's own details. Confirmed against a real save with 11 true
+// commits sitting here while CommittedPlayers was all-null.
+const COMMIT_STAGES = new Set(['HardCommitted', 'SoftCommitted']);
+
+async function resolveCommits(tableCache, userTeam, recruitingBoards, recruitsByIndex, playersByIndex) {
+  const board = recruitingBoards.find((b) => b.index === userTeam.index);
+  if (!board?.RecruitsRef?.tableId) return [];
+  const arrRow = await resolveRef(tableCache, board.RecruitsRef);
   if (!arrRow) return [];
 
   const commits = [];
   for (const ref of Object.values(arrRow)) {
     if (!ref || typeof ref !== 'object' || !ref.tableId) continue;
-    const player = playersByIndex.get(ref.rowNumber);
+    const recruit = recruitsByIndex.get(ref.rowNumber);
+    if (!recruit || !COMMIT_STAGES.has(recruit.RecruitStage)) continue;
+    const player = recruit.PlayerRef ? playersByIndex.get(recruit.PlayerRef.rowNumber) : null;
     if (!player) continue;
     commits.push({
       playerId: player.index,
@@ -334,7 +347,10 @@ async function main() {
   const rosterGameLogs = await buildRosterGameLogs(franchise, tableCache, roster);
 
   console.log('  resolving recruiting class + next game (franchise team only)...');
-  const commits = userTeam ? await resolveCommits(tableCache, userTeam, playersByIndex) : [];
+  const { records: recruitingBoards } = await readAll(franchise, 'RecruitingBoard', ['Recruits']);
+  const { records: allRecruits } = await readAll(franchise, 'Recruit', ['Player', 'RecruitStage']);
+  const recruitsByIndex = new Map(allRecruits.map((r) => [r.index, r]));
+  const commits = userTeam ? await resolveCommits(tableCache, userTeam, recruitingBoards, recruitsByIndex, playersByIndex) : [];
   const nextGame = findNextGame(seasonGames, teamsById, userTeamId);
 
   console.log('  reading narrative-context tables (injuries, rivalries, neutral sites)...');

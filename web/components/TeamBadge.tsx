@@ -19,6 +19,7 @@ export function TeamBadge({
   colors,
   size = "md",
   pixels,
+  glow = false,
 }: {
   short: string;
   display: string;
@@ -28,7 +29,17 @@ export function TeamBadge({
   // logos being tuned to a specific percentage) - takes precedence over
   // `size`'s fixed steps without needing a new named size per tweak.
   pixels?: number;
+  // A thin white glow around the logo - opt-in per call site (e.g. the
+  // Polls page, where logos sit directly on a plain surface background and
+  // can otherwise blend into it) rather than a global default.
+  glow?: boolean;
 }) {
+  // Four zero-blur, 1px-offset drop-shadows (not a blurred glow) trace a
+  // crisp solid outline around the logo's opaque pixels - reads as a thin
+  // white border rather than a soft halo.
+  const glowStyle = glow
+    ? { filter: "drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)" }
+    : undefined;
   // Each step is 1.5x the previous - "xl" 48px -> 72px, "2xl" 72px -> 108px
   // (the Team Spotlight matchup banner's logos).
   const dims = {
@@ -48,7 +59,7 @@ export function TeamBadge({
   // plain-initials badge below.
   if (/^fcs/i.test(display) || /^fcs/i.test(short)) {
     // eslint-disable-next-line @next/next/no-img-element -- matches the plain-<img> style used below for the same size/loading behavior
-    return <img src="/img/fcs.png" alt="FCS logo" width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px }} loading="lazy" />;
+    return <img src="/img/fcs.png" alt="FCS logo" width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px, ...glowStyle }} loading="lazy" />;
   }
 
   // Hotlinked straight from ESPN's own CDN - never downloaded or stored by
@@ -60,7 +71,7 @@ export function TeamBadge({
     // and cache the bytes through our own server, and the whole point here
     // is hotlinking ESPN's CDN directly with nothing stored on our side.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={logo} alt={`${display} logo`} width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px }} loading="lazy" />;
+    return <img src={logo} alt={`${display} logo`} width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px, ...glowStyle }} loading="lazy" />;
   }
 
   return (
@@ -71,6 +82,7 @@ export function TeamBadge({
         background: `linear-gradient(155deg, ${primary}, ${primary}cc)`,
         color: secondary,
         border: `2px solid ${secondary}55`,
+        ...glowStyle,
       }}
     >
       {initials(short, display)}

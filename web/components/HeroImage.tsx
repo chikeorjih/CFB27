@@ -36,7 +36,19 @@ export function HeroImage({
 
   return (
     <div className="relative h-56 w-full overflow-hidden border border-border bg-surface sm:h-72">
-      <Image src={`/img/hero/${snapshotId}`} alt={`${playerName} in action`} fill priority className="object-cover" sizes="(min-width: 1024px) 60vw, 100vw" unoptimized />
+      {/* object-position biased toward the top third rather than dead
+          center - these action shots tend to have faces/hands near the top,
+          and a plain center crop in this short, wide frame was cutting them
+          off. */}
+      <Image
+        src={`/img/hero/${snapshotId}`}
+        alt={`${playerName} in action`}
+        fill
+        priority
+        className="object-cover object-[center_30%]"
+        sizes="(min-width: 1024px) 60vw, 100vw"
+        unoptimized
+      />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/0 to-black/10" />
 
       {jerseyNumber != null && (

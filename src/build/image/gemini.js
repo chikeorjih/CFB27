@@ -19,10 +19,19 @@ export async function generateImage({ prompt }) {
     const response = await ai.models.generateContent({
       model,
       contents: prompt,
-      // The model rejects an IMAGE-only modality list for this endpoint -
-      // TEXT must be requested alongside it even though the text part (if
-      // any) is discarded below.
-      config: { responseModalities: ['TEXT', 'IMAGE'] },
+      config: {
+        // The model rejects an IMAGE-only modality list for this endpoint -
+        // TEXT must be requested alongside it even though the text part (if
+        // any) is discarded below.
+        responseModalities: ['TEXT', 'IMAGE'],
+        // Gemini image output is priced per output token, which scales with
+        // resolution. "512" would be cheaper than the default "1K" but this
+        // model rejects it outright ("Image size 512 is not supported for
+        // this model" - confirmed against a real call); "1K" is the actual
+        // floor for gemini-2.5-flash-image, pinned explicitly here rather
+        // than left as an implicit default that could silently change.
+        imageConfig: { imageSize: '1K' },
+      },
     });
 
     const parts = response.candidates?.[0]?.content?.parts ?? [];

@@ -35,6 +35,13 @@ export interface Top25Data {
   teams: Top25Entry[];
 }
 
+export interface PollsData {
+  generatedAt: string;
+  snapshotId: string;
+  coaches: Top25Entry[];
+  media: Top25Entry[];
+}
+
 export interface QuarterFlowPoint {
   quarter: string;
   usPoints: number;

@@ -165,20 +165,36 @@ function choosePoll(teams) {
   return 'media';
 }
 
+const POLL_RANK_FIELDS = {
+  cfp: { rank: 'CFPPoll_CurrentRank', lastWeek: 'CFPPoll_LastWeeksRank' },
+  coaches: { rank: 'CoachesPoll_CurrentRank', lastWeek: 'CoachesPoll_LastWeeksRank' },
+  media: { rank: 'MediaPoll_CurrentRank', lastWeek: 'MediaPoll_LastWeeksRank' },
+};
+
+function buildPollList(teams, conferenceByTeamId, userTeamId, pollKey) {
+  const { rank: rankField, lastWeek: lastWeekField } = POLL_RANK_FIELDS[pollKey];
+  const ranked = teams.filter((t) => isRealRank(t[rankField])).sort((a, b) => a[rankField] - b[rankField]).slice(0, 25);
+  return ranked.map((team) => {
+    const lastWeek = isRealRank(team[lastWeekField]) ? team[lastWeekField] : null;
+    const rank = team[rankField];
+    return { rank, movement: lastWeek ? lastWeek - rank : null, team: summarizeTeam(team, conferenceByTeamId, userTeamId) };
+  });
+}
+
 function buildTop25(teams, conferenceByTeamId, userTeamId) {
   const pollKey = choosePoll(teams);
-  const rankField = { cfp: 'CFPPoll_CurrentRank', coaches: 'CoachesPoll_CurrentRank', media: 'MediaPoll_CurrentRank' }[pollKey];
-  const lastWeekField = { cfp: 'CFPPoll_LastWeeksRank', coaches: 'CoachesPoll_LastWeeksRank', media: 'MediaPoll_LastWeeksRank' }[pollKey];
+  return { poll: pollKey, teams: buildPollList(teams, conferenceByTeamId, userTeamId, pollKey) };
+}
 
-  const ranked = teams.filter((t) => isRealRank(t[rankField])).sort((a, b) => a[rankField] - b[rankField]).slice(0, 25);
-
+// Unlike buildTop25 (a single "best available" poll for widgets that only
+// have room for one board), the Polls page shows the two human-voted polls
+// side by side regardless of which one CFP availability would otherwise
+// prefer - CFP rankings aren't a full separate ballot voters fill out, so
+// there's no third board to add here.
+function buildPolls(teams, conferenceByTeamId, userTeamId) {
   return {
-    poll: pollKey,
-    teams: ranked.map((team) => {
-      const lastWeek = isRealRank(team[lastWeekField]) ? team[lastWeekField] : null;
-      const rank = team[rankField];
-      return { rank, movement: lastWeek ? lastWeek - rank : null, team: summarizeTeam(team, conferenceByTeamId, userTeamId) };
-    }),
+    coaches: buildPollList(teams, conferenceByTeamId, userTeamId, 'coaches'),
+    media: buildPollList(teams, conferenceByTeamId, userTeamId, 'media'),
   };
 }
 
@@ -767,6 +783,9 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
   const top25 = buildTop25(Team, conferenceByTeamId, meta.userTeamId);
   await writeJson(path.join(weekOutDir, 'top25.json'), { generatedAt, snapshotId: meta.snapshotId, ...top25 });
 
+  const polls = buildPolls(Team, conferenceByTeamId, meta.userTeamId);
+  await writeJson(path.join(weekOutDir, 'polls.json'), { generatedAt, snapshotId: meta.snapshotId, ...polls });
+
   // On10 national stories - grounded in the Top 25 board only (the one
   // genuinely league-wide data this tool has), see src/build/nationalStories.js.
   // Phase-specific stories are prepended on top of that baseline set:
@@ -859,7 +878,14 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
   const recruiting = {
     nationalClassRank: userTeamRecord?.TopClassRank ?? null,
     conferenceClassRank: userTeamRecord?.TopClassConferenceRank ?? null,
-    commits: TeamReport.commits,
+    // ProspectStarRating is a string enum ("THREE_STAR"), not a number -
+    // same conversion as freshmanImpact.js's starCount(), duplicated here
+    // rather than shared since it's a single 5-entry lookup. The frontend's
+    // StarRow does Math.round(stars), which would throw on a raw string.
+    commits: TeamReport.commits.map((c) => ({
+      ...c,
+      stars: { ONE_STAR: 1, TWO_STAR: 2, THREE_STAR: 3, FOUR_STAR: 4, FIVE_STAR: 5 }[c.stars] ?? null,
+    })),
   };
   // The Beat Report article's three prose paragraphs - see
   // src/build/teamReportArticle.js. Subject to the same LLM-preservation

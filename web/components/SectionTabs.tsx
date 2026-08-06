@@ -12,9 +12,10 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
   const isGameday = pathname?.endsWith("/gameday") ?? false;
   const isPreview = pathname?.endsWith("/gameday-preview") ?? false;
   const isRivalsSports = pathname?.endsWith("/rivals-sports") ?? false;
+  const isPolls = pathname?.endsWith("/polls") ?? false;
 
   const tabs = [
-    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview && !isRivalsSports },
+    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview && !isRivalsSports && !isPolls },
     { label: "Gameday Final", href: `/week/${snapshotId}/gameday`, active: isGameday },
     { label: "Gameday Preview", href: `/week/${snapshotId}/gameday-preview`, active: isPreview },
     {
@@ -22,6 +23,7 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
       href: `/week/${snapshotId}/rivals-sports`,
       active: isRivalsSports,
     },
+    { label: "Polls", href: `/week/${snapshotId}/polls`, active: isPolls },
   ];
 
   return (

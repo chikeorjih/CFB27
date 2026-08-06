@@ -3,14 +3,17 @@
 // player's real name/position, the real opponent, real home/away, and the
 // real game result, nothing invented.
 //
-// Style: photorealistic sports broadcast photography, dynamic lighting and
-// action. Real team names are named directly (not just described by color)
-// so the model draws each team's actual uniform, helmet, logos, and home
-// stadium from its own real-world knowledge - earlier revisions avoided
-// this because Flux/SDXL have no real-world grounding and just produced
-// garbled fake wordmarks, but nano banana (Gemini's image model) actually
-// knows real college football teams, so asking for the real thing now
-// works rather than backfiring.
+// Style: fine-art sports illustration, painted in bold oil-painting
+// brushstrokes - the featured player rendered in full vivid color and sharp
+// painterly detail, the opposing defender and background dissolving into a
+// dramatic monochrome smoky haze (grounded against a real reference image
+// the user supplied in this style). Real team names are named directly
+// (not just described by color) so the model draws each team's actual
+// uniform, helmet, logos, and home stadium from its own real-world
+// knowledge - earlier revisions avoided this because Flux/SDXL have no
+// real-world grounding and just produced garbled fake wordmarks, but nano
+// banana (Gemini's image model) actually knows real college football
+// teams, so asking for the real thing now works rather than backfiring.
 //
 // Colors are still described by name AND hex (e.g. "black (hex #231f20)")
 // alongside the real team name - a fallback grounding cue for less
@@ -125,16 +128,23 @@ function teamColorPhrase(colors) {
 
 // Only consumed by providers with a real negative_prompt input (e.g.
 // Stable Diffusion XL) - nano banana and Flux Schnell both ignore this, so
-// the "photorealistic, not an illustration" instruction is also stated
-// positively in the prompt itself as a fallback.
+// the "painted, not a photograph" instruction is also stated positively in
+// the prompt itself as a fallback.
 export const HERO_IMAGE_NEGATIVE_PROMPT =
-  'cartoon, illustration, drawing, painting, comic book, flat design, poster art, halftone pattern, video game screenshot, low quality, blurry, distorted, deformed, disfigured, bad anatomy, extra limbs, extra fingers, fused fingers, mutated hands, garbled text, misspelled text, gibberish, illegible text, watermark, signature, jpeg artifacts, dull colors, washed out';
+  'photograph, photorealistic, 3d render, cgi, video game screenshot, flat vector illustration, comic book, halftone pattern, anime, low quality, blurry, distorted, deformed, disfigured, bad anatomy, extra limbs, extra fingers, fused fingers, mutated hands, garbled text, misspelled text, gibberish, illegible text, watermark, signature, jpeg artifacts, dull colors on the featured player, washed out';
 
 function uniformDescription(fullTeamName, colorPhrase) {
   if (fullTeamName && colorPhrase) return `their real, authentic ${fullTeamName} uniform, helmet, and team logos (team colors: ${colorPhrase})`;
   if (fullTeamName) return `their real, authentic ${fullTeamName} uniform, helmet, and team logos`;
   if (colorPhrase) return `a uniform and helmet in ${colorPhrase} with real, authentic team branding`;
   return `their real, authentic team uniform, helmet, and logos`;
+}
+
+// No colors here on purpose - the opposing player renders as a monochrome
+// silhouette (see opposingAction), so only the real uniform/helmet shape
+// matters for recognizability, not the color callout.
+function uniformSilhouetteDescription(fullTeamName) {
+  return fullTeamName ? `their real, authentic ${fullTeamName} uniform and helmet silhouette` : `their real, authentic team uniform and helmet silhouette`;
 }
 
 export function buildHeroImagePrompt({ playerSpotlight, teamSpotlight }) {
@@ -163,7 +173,7 @@ export function buildHeroImagePrompt({ playerSpotlight, teamSpotlight }) {
     ? `${action}, with a fierce, triumphant expression`
     : `${action}, with real, intense focus and effort`;
 
-  const opposingAction = `defending against the play, reaching to make the tackle or contest the ball`;
+  const opposingAction = `defending against the play, reaching to make the tackle or contest the ball, rendered as a ghosted monochrome silhouette dissolving into the smoky background - not in color, unlike the featured player`;
 
   const homeTeamName = isHome ? teamFullName : opponentFullName;
 
@@ -177,8 +187,8 @@ export function buildHeroImagePrompt({ playerSpotlight, teamSpotlight }) {
   const dayOfWeek = game?.date?.dayOfWeek ?? null;
   const lightingNote =
     dayOfWeek && dayOfWeek !== 'Saturday'
-      ? `This was a ${dayOfWeek} game, so it is night - shoot it after dark, under bright stadium floodlights, dramatic shadows and lens flare.`
-      : `Lighting can be daytime sun, golden-hour glow, or stadium floodlights after dark, whichever reads as the most dynamic, dramatic sports-photography moment.`;
+      ? `This was a ${dayOfWeek} game, so paint it as a night scene - dramatic stadium floodlights cutting through the smoky haze.`
+      : `Lighting can be painted as daytime sun, golden-hour glow, or stadium floodlights after dark, whichever reads as the most dynamic, dramatic moment.`;
 
   // Real teams' home/away jersey convention varies enough (some always
   // wear white at home, most wear color) that guessing a blanket rule would
@@ -190,17 +200,18 @@ export function buildHeroImagePrompt({ playerSpotlight, teamSpotlight }) {
     : null;
 
   const lines = [
-    `Photorealistic sports broadcast photography, dynamic lighting and action. ${lightingNote} Motion blur trailing the action, shallow depth of field, tack-sharp focus on the subject, high dynamic range color, authentic photojournalism quality.`,
-    `A real photograph of a college football player from ${teamFullName ?? 'the featured team'}, wearing ${uniformDescription(teamFullName, teamColorPhraseValue)}${player.jerseyNumber != null ? ` with the number ${player.jerseyNumber} clearly visible` : ''}, ${featuredAction}.`,
-    `Nearby, a second player from ${opponentFullName ?? 'the opposing team'}, wearing ${uniformDescription(opponentFullName, opponentColorPhraseValue)}, ${opposingAction}.`,
+    `Fine-art sports illustration, painted in bold, expressive oil-painting brushstrokes with visible canvas texture and dramatic, high-contrast chiaroscuro lighting. ${lightingNote}`,
+    `The featured player is from ${teamFullName ?? 'the featured team'}, wearing ${uniformDescription(teamFullName, teamColorPhraseValue)}${player.jerseyNumber != null ? ` with the number ${player.jerseyNumber} clearly visible` : ''}, ${featuredAction}. He is rendered in full, vivid, saturated color with sharp painterly detail - the clear focal point of the piece.`,
+    `Behind him, a second player from ${opponentFullName ?? 'the opposing team'}, wearing ${uniformSilhouetteDescription(opponentFullName)}, ${opposingAction}.`,
+    `The background dissolves into a dramatic monochrome, smoky haze - only the featured player is in color, everything else fades to grayscale to convey speed and motion, matching a fine-art sports-poster illustration style.`,
     uniformContextNote,
     homeTeamName
-      ? `The game is played at ${homeTeamName}'s real home stadium, accurately depicted with authentic architecture, lighting, and a real crowd.`
-      : `The game is played at the home team's real home stadium, accurately depicted with authentic architecture, lighting, and a real crowd.`,
+      ? `The game is played at ${homeTeamName}'s real home stadium - its authentic architecture can inform the background shapes even as they fade into the monochrome haze.`
+      : `The game is played at the home team's real home stadium - its authentic architecture can inform the background shapes even as they fade into the monochrome haze.`,
     // Some models otherwise improvise their own headline copy ("VICTORY
     // CHARGE!", "HOMECOMING HEROICS") - invented text with no basis in real
     // data, unlike every other piece of content in this app.
-    `Do not add any headline text, graphic overlays, slogans, or invented event names anywhere in the image - just the real photograph of the players and stadium, no text overlays.`,
+    `Do not add any headline text, graphic overlays, slogans, or invented event names anywhere in the image - just the painted players and stadium, no text overlays.`,
   ].filter(Boolean);
 
   return lines.join(' ');

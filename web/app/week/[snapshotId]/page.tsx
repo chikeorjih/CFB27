@@ -1,9 +1,8 @@
-import { getManifest, getPlayerSpotlight, getPundits, getTeamSpotlight, getTop25 } from "@/lib/data";
+import { getManifest, getPlayerSpotlight, getPundits, getTeamSpotlight } from "@/lib/data";
 import { getStudioImage } from "@/lib/studioImage";
 import { TeamSpotlight } from "@/components/TeamSpotlight";
 import { BoxScore } from "@/components/BoxScore";
 import { FlipCard } from "@/components/FlipCard";
-import { Top25Board } from "@/components/Top25Board";
 import { PunditsPanel } from "@/components/PunditsPanel";
 import { Reveal } from "@/components/Reveal";
 
@@ -11,8 +10,7 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
   const { snapshotId } = await params;
   const manifest = await getManifest();
 
-  const [top25, teamSpotlight, playerSpotlight, pundits] = await Promise.all([
-    getTop25(snapshotId),
+  const [teamSpotlight, playerSpotlight, pundits] = await Promise.all([
     getTeamSpotlight(snapshotId),
     getPlayerSpotlight(snapshotId),
     getPundits(snapshotId),
@@ -67,11 +65,6 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
         </section>
       </div>
 
-      <main className="flex w-full flex-1 flex-col gap-6 px-6 py-6 lg:px-10">
-        <Reveal>
-          <Top25Board data={top25} />
-        </Reveal>
-      </main>
       <footer className="border-t border-border px-6 py-6 text-center text-xs text-muted">
         Generated {new Date(teamSpotlight.generatedAt).toLocaleString()} · snapshot {snapshotId}
       </footer>

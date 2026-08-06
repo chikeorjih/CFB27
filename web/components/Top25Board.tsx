@@ -23,7 +23,7 @@ function MovementBadge({ movement }: { movement: number | null }) {
   );
 }
 
-export function Top25Board({ data }: { data: Top25Data }) {
+export function Top25Board({ data, glow = false }: { data: Top25Data; glow?: boolean }) {
   return (
     <section className="border border-border bg-surface">
       <div className="flex items-center justify-between border-b border-border px-6 py-4">
@@ -39,7 +39,7 @@ export function Top25Board({ data }: { data: Top25Data }) {
           >
             <span className="font-stat w-6 shrink-0 text-lg font-bold tabular-nums text-muted">{entry.rank}</span>
             <MovementBadge movement={entry.movement} />
-            <TeamBadge short={entry.team.name.short} display={entry.team.name.display} colors={entry.team.colors} size="sm" />
+            <TeamBadge short={entry.team.name.short} display={entry.team.name.display} colors={entry.team.colors} size="sm" glow={glow} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">
                 {entry.team.name.display}

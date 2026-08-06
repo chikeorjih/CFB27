@@ -25,12 +25,7 @@ export default async function WeekLayout({
 
   return (
     <div className="flex min-h-full flex-col">
-      <SiteHeader
-        manifest={manifest}
-        activeSnapshotId={snapshotId}
-        viewedSeasonYear={viewed.seasonYear}
-        viewedWeek={viewed.gameWeek ?? viewed.week}
-      />
+      <SiteHeader manifest={manifest} activeSnapshotId={snapshotId} viewedSeasonYear={viewed.seasonYear} />
       <SectionTabs snapshotId={snapshotId} />
       {children}
     </div>
