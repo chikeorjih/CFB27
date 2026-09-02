@@ -7,10 +7,12 @@ export function SiteHeader({
   manifest,
   activeSnapshotId,
   viewedSeasonYear,
+  viewedDynastyId,
 }: {
   manifest: Manifest;
   activeSnapshotId: string;
   viewedSeasonYear: number;
+  viewedDynastyId: string;
 }) {
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur-sm">
@@ -22,7 +24,13 @@ export function SiteHeader({
           <Image src="/img/EA_Sports_monochrome_logo.svg" alt="EA Sports" width={28} height={28} className="shrink-0 brightness-0 invert" />
           <h1 className="font-headline text-lg font-bold italic sm:text-xl">The Weekly Snap</h1>
         </Link>
-        <WeekSelector weeks={manifest.availableSnapshots} activeSnapshotId={activeSnapshotId} activeSeasonYear={viewedSeasonYear} />
+        <WeekSelector
+          weeks={manifest.availableSnapshots}
+          dynasties={manifest.dynasties}
+          activeSnapshotId={activeSnapshotId}
+          activeSeasonYear={viewedSeasonYear}
+          activeDynastyId={viewedDynastyId}
+        />
       </div>
     </header>
   );

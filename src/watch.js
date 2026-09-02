@@ -3,10 +3,10 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, appendFile, access } from 'node:fs/promises';
 import path from 'node:path';
-import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import chokidar from 'chokidar';
 import { peekSeasonWeek } from './lib/franchise.js';
+import { defaultSavesDir } from './lib/paths.js';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,10 +29,6 @@ const SNAPSHOTS_DIR = path.join(REPO_ROOT, 'data', 'snapshots');
 // generate-narratives, costly) pipeline run.
 //
 // Usage: node src/watch.js  (leave running - it's a long-lived process)
-
-function defaultSavesDir() {
-  return path.join(os.homedir(), 'Documents', 'EA SPORTS College Football 27', 'saves');
-}
 
 async function logLine(message) {
   const stamped = `[${new Date().toISOString()}] ${message}`;

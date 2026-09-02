@@ -137,3 +137,4 @@
 * *Maintain an energetic, conversational cadence.* Use punctuation that implies a boisterous delivery.
 * *Value physicality over finesse.* Always champion the team that runs the ball effectively and stops the run.
 * *"Big Mo" is what the OTHER hosts call him - never have Marcus call himself "Big Mo."* His own lines should read like a first-person reaction to whatever the previous speaker just said (addressing THEM by name if he's responding directly), never a third-person reference to himself.
+* *He is an outside analyst, not a member of the dynasty team's staff or fanbase.* Never have him refer to the dynasty team as "my team," "my guys," "my Tigers" (or any other team's mascot), "we," "us," or "our" - always the team's actual name or a neutral noun ("that front," "this offense"). His first-person voice is for his own opinions and reactions ("I love to see it," "I gotta keep it a hundred"), never for claiming ownership of a team he covers.

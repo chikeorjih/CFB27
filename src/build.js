@@ -59,7 +59,7 @@ async function listSnapshots(baseDir) {
       // incomplete/partial snapshot folder - skip
     }
   }
-  metas.sort((a, b) => a.seasonYear - b.seasonYear || a.week - b.week);
+  metas.sort((a, b) => (a.dynastyId ?? '').localeCompare(b.dynastyId ?? '') || a.seasonYear - b.seasonYear || a.week - b.week);
   return metas;
 }
 
@@ -615,7 +615,7 @@ function selectBigGameOfTheWeek(candidates, teamsById, conferenceByTeamId, userT
 // a persona list to carry the running tally forward with zero new grades.
 const GAMEDAY_PICK_PERSONAS = [
   { personaId: 'analyst', speaker: 'Kirk Fowler' },
-  { personaId: 'homer', speaker: 'Marcus Odom' },
+  { personaId: 'trenches', speaker: 'Marcus Odom' },
   { personaId: 'skeptic', speaker: 'Paul Rosenbaum' },
   { personaId: 'insider', speaker: 'Jordan Blake' },
 ];
@@ -1038,6 +1038,7 @@ async function main() {
   const flags = parseArgs(process.argv.slice(2));
   const snapshotsDir = path.resolve(flags.snapshots ?? 'data/snapshots');
   const outDir = path.resolve(flags.out ?? 'data/site');
+  const dynastyFilter = typeof flags.dynasty === 'string' ? flags.dynasty : null;
 
   const snapshotMetas = await listSnapshots(snapshotsDir);
   if (snapshotMetas.length === 0) {
@@ -1045,30 +1046,100 @@ async function main() {
     process.exit(1);
   }
 
-  const latestMeta = snapshotMetas[snapshotMetas.length - 1];
-  console.log(`${snapshotMetas.length} snapshot(s) in archive, latest: ${latestMeta.snapshotId} (${latestMeta.userTeamName})`);
+  // --dynasty scopes which weeks actually get rebuilt (cheap re-runs after a
+  // narrative/prompt change) - it never shrinks the site itself. Every other
+  // dynasty's already-built weeks are carried forward from the manifest that
+  // already exists on disk rather than dropped or rebuilt.
+  let previousManifest = null;
+  if (dynastyFilter) {
+    if (!snapshotMetas.some((m) => m.dynastyId === dynastyFilter)) {
+      console.error(`No snapshots found for --dynasty ${dynastyFilter}.`);
+      process.exit(1);
+    }
+    previousManifest = await loadJson(outDir, 'manifest').catch(() => null);
+    if (!previousManifest) {
+      console.error(`--dynasty ${dynastyFilter} requires an existing data/site/manifest.json (run a full \`npm run build\` first).`);
+      process.exit(1);
+    }
+  }
+
+  // "Current" is whichever snapshot was captured most recently in real time
+  // (max exportedAt), not just the last one in sort order - sort order now
+  // groups by dynasty first, so "last in the list" no longer means "most
+  // recently played" once more than one dynasty exists.
+  const currentMeta = snapshotMetas.reduce((a, b) => (new Date(b.exportedAt) > new Date(a.exportedAt) ? b : a));
+  console.log(`${snapshotMetas.length} snapshot(s) in archive, current: ${currentMeta.snapshotId} (${currentMeta.userTeamName})`);
 
   const availableSnapshots = [];
   let previousWeekOutDir = null;
   let previousMeta = null;
-  const priorWeekOutDirs = [];
+  let priorWeekOutDirs = [];
+  let currentDynastyId = null;
+
   for (const meta of snapshotMetas) {
-    console.log(`Building week ${meta.snapshotId}...`);
+    if (meta.dynastyId !== currentDynastyId) {
+      // Crossing into a new dynasty's block (snapshotMetas is sorted by
+      // dynastyId first) - reset all cross-week continuity state so a
+      // dynasty's first week never sees a different dynasty's last week as
+      // "last week" context (progression-audit deltas, pundit "said last
+      // week" memory, season pick-tally streaks).
+      previousWeekOutDir = null;
+      previousMeta = null;
+      priorWeekOutDirs = [];
+      currentDynastyId = meta.dynastyId;
+    }
+
     const weekOutDir = path.join(outDir, 'weeks', meta.snapshotId);
+
+    if (dynastyFilter && meta.dynastyId !== dynastyFilter) {
+      // Out of scope for this run - carry its previous manifest entry
+      // forward untouched instead of rebuilding it or dropping it.
+      const existingEntry = previousManifest.availableSnapshots.find((e) => e.snapshotId === meta.snapshotId);
+      if (existingEntry) availableSnapshots.push(existingEntry);
+      previousWeekOutDir = weekOutDir;
+      previousMeta = meta;
+      priorWeekOutDirs.push(weekOutDir);
+      continue;
+    }
+
+    console.log(`Building week ${meta.snapshotId}...`);
     const gameWeek = await buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekOutDirs, previousMeta);
-    availableSnapshots.push({ snapshotId: meta.snapshotId, seasonYear: meta.seasonYear, week: meta.week, gameWeek });
+    availableSnapshots.push({ snapshotId: meta.snapshotId, dynastyId: meta.dynastyId, seasonYear: meta.seasonYear, week: meta.week, gameWeek });
     previousWeekOutDir = weekOutDir;
     previousMeta = meta;
     priorWeekOutDirs.push(weekOutDir);
   }
 
+  const dynastiesById = new Map();
+  for (const meta of snapshotMetas) {
+    const existing = dynastiesById.get(meta.dynastyId);
+    if (!existing) {
+      dynastiesById.set(meta.dynastyId, {
+        id: meta.dynastyId,
+        name: meta.userTeamName ?? meta.dynastyId,
+        sourceFile: meta.sourceFile,
+        weekCount: 1,
+        latestExportedAt: meta.exportedAt,
+      });
+    } else {
+      existing.weekCount += 1;
+      if (new Date(meta.exportedAt) > new Date(existing.latestExportedAt)) {
+        existing.name = meta.userTeamName ?? existing.name;
+        existing.sourceFile = meta.sourceFile;
+        existing.latestExportedAt = meta.exportedAt;
+      }
+    }
+  }
+  const dynasties = [...dynastiesById.values()].sort((a, b) => new Date(b.latestExportedAt) - new Date(a.latestExportedAt));
+
   await writeJson(path.join(outDir, 'manifest.json'), {
     generatedAt: new Date().toISOString(),
-    currentSnapshot: { snapshotId: latestMeta.snapshotId, seasonYear: latestMeta.seasonYear, week: latestMeta.week },
+    currentSnapshot: { snapshotId: currentMeta.snapshotId, dynastyId: currentMeta.dynastyId, seasonYear: currentMeta.seasonYear, week: currentMeta.week },
     availableSnapshots,
+    dynasties,
     archiveDepth: snapshotMetas.length,
-    userTeamId: latestMeta.userTeamId,
-    userTeamName: latestMeta.userTeamName,
+    userTeamId: currentMeta.userTeamId,
+    userTeamName: currentMeta.userTeamName,
   });
 
   console.log(`\nDone. Site data written to ${outDir} (${snapshotMetas.length} week(s))`);

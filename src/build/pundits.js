@@ -299,7 +299,7 @@ function buildBigMo(seedBase, teamName, game, playerSpotlight, alsoNotable, next
       id: 'defense-bullied',
       applies: (eff.sacksFor ?? 0) >= 3,
       build: () => ({
-        teamTake: `${eff.sacksFor} sacks?! That's not a stat line, that's a whooping. My guys up front were setting the edge and getting after the quarterback all night - that's grown man football right there.`,
+        teamTake: `${eff.sacksFor} sacks?! That's not a stat line, that's a whooping. ${teamName}'s front was setting the edge and getting after the quarterback all night - that's grown man football right there.`,
         detail: [`You don't stumble into ${eff.sacksFor} sacks. That's gap integrity, that's a d-line eating, and I love to see it.`],
       }),
     },
@@ -307,7 +307,7 @@ function buildBigMo(seedBase, teamName, game, playerSpotlight, alsoNotable, next
       id: 'offense-bullied',
       applies: (eff.sacksAllowed ?? 0) >= 3,
       build: () => ({
-        teamTake: `Now I gotta keep it a hundred - ${eff.sacksAllowed} sacks allowed means my guys up front got bullied tonight. That's a hard conversation in the O-line room this week.`,
+        teamTake: `Now I gotta keep it a hundred - ${eff.sacksAllowed} sacks allowed means ${teamName}'s front got bullied tonight. That's a hard conversation in the O-line room this week.`,
         detail: [`I'll say it how it is: can't win consistently getting your quarterback hit like that. Fix the trenches, fix the team.`],
       }),
     },
@@ -606,7 +606,7 @@ function buildJordanBlake(seedBase, teamName, game, playerSpotlight, alsoNotable
 // (non-bye) path is unaffected by this branch existing at all.
 const BYE_WEEK_PERSONAS = [
   { id: 'analyst', name: 'Kirk Fowler', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
-  { id: 'homer', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
+  { id: 'trenches', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
   { id: 'skeptic', name: 'Paul Rosenbaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
   { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
 ];
@@ -670,14 +670,14 @@ function buildByeWeekPunditTakes(seedBase, teamName, weeklyGames, top25, nextGam
     ? {
         weekRecap: pick(`${seedBase}-bye-marcus-recap`, [
           `${teamName}'s off, so I'm watching trenches everywhere else this week (laughs).`,
-          `No game for my guys this week, so let's talk about who was winning up front around the country.`,
+          `No game for ${teamName} this week, so let's talk about who was winning up front around the country.`,
         ]),
         teamTake: `${notableGame.winner.name.display} put up ${notableGame.winnerEfficiency.rushingYards ?? notableGame.winnerScore} on the ground against ${notableGame.loser.name.display} - that's a front five moving grown men off the football, bye week or not.`,
         verdict: 'Respect the trenches, even on a bye.',
         detailedSummary: [`Every week there's a line of scrimmage worth talking about somewhere - this week it just wasn't ${teamName}'s.`],
       }
     : {
-        weekRecap: `${teamName}'s on a bye - good week for my guys up front to get healthy (laughs).`,
+        weekRecap: `${teamName}'s on a bye - good week for that front to get healthy (laughs).`,
         teamTake: `Bye week's a blessing for the O-line room - bumps and bruises heal, technique gets cleaned up.`,
         verdict: 'Rest week for the trenches.',
         detailedSummary: [`Can't grade gap integrity off a bye${lookaheadClause} - but the extra practice reps never hurt.`],
@@ -768,7 +768,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
 
   // --- Marcus "Big Mo" Odom ---
   {
-    const prev = findPrevious(previousPundits, 'homer');
+    const prev = findPrevious(previousPundits, 'trenches');
     const weekRecapOptions = [
       `I don't care what the polls say, I care who's winning up front - that's the only ranking that matters to me.`,
       `Rankings are for people who don't watch the trenches. I watch the trenches.`,
@@ -778,7 +778,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
 
     const result = buildBigMo(seedBase, teamName, game, playerSpotlight, playerSpotlight.alsoNotable ?? [], nextGame, recruiting, prev);
     takes.push({
-      id: 'homer',
+      id: 'trenches',
       name: 'Marcus "Big Mo" Odom',
       role: 'Grown Man Football',
       colors: { primary: '#c05621', secondary: '#fdf1e7' },
@@ -888,7 +888,7 @@ import { assembleNarrativePrompt } from './llm/promptAssembly.js';
 
 const PUNDITS_LLM_PERSONAS = [
   { id: 'analyst', name: 'Kirk Fowler', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
-  { id: 'homer', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
+  { id: 'trenches', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
   { id: 'skeptic', name: 'Paul Rosenbaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
   { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
 ];
@@ -936,7 +936,7 @@ export async function generatePunditTakesLLM({ sources, dataContext }, previousP
     .join('\n');
 
   const outputContractDescription =
-    'Return {"takes": [...]} with exactly 4 entries, one per personaId ("analyst", "homer", "skeptic", "insider"), each with weekRecap/teamTake/verdict/detailedSummary as described above. Do not include id/name/role/colors - those are added programmatically.';
+    'Return {"takes": [...]} with exactly 4 entries, one per personaId ("analyst", "trenches", "skeptic", "insider"), each with weekRecap/teamTake/verdict/detailedSummary as described above. Do not include id/name/role/colors - those are added programmatically.';
 
   const { systemPrompt, userPrompt } = assembleNarrativePrompt({ sources, dataContext, artifactInstructions, outputContractDescription });
   const result = await generateJSON({ systemPrompt, userPrompt, responseSchema: PUNDITS_RESPONSE_SCHEMA });

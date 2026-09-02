@@ -206,10 +206,21 @@ async function main() {
   if (!sources.instructions) console.warn('  warning: context/storytelling instructions.md is empty or missing.');
 
   let previousWeekDir = null;
+  let previousDynastyId = null;
   let anyAttempted = false;
 
   for (let i = 0; i < weeks.length; i++) {
-    const { snapshotId } = weeks[i];
+    const { snapshotId, dynastyId } = weeks[i];
+
+    if (dynastyId !== previousDynastyId) {
+      // Crossing into a new dynasty (weeks is grouped by dynastyId first,
+      // per build.js) - reset 'previous week' continuity so a dynasty's
+      // first week never inherits a different dynasty's pundit 'said last
+      // week' memory.
+      previousWeekDir = null;
+      previousDynastyId = dynastyId;
+    }
+
     const weekDir = path.join(SITE_DIR, 'weeks', snapshotId);
     const snapshotDir = path.join(SNAPSHOTS_DIR, snapshotId);
     const forceThisWeek = force || only === snapshotId;

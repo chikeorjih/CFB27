@@ -29,7 +29,7 @@ function biggestFaller(top25) {
 }
 
 const KIRK = { personaId: 'analyst', speaker: 'Kirk Fowler' };
-const MARCUS = { personaId: 'homer', speaker: 'Marcus Odom' };
+const MARCUS = { personaId: 'trenches', speaker: 'Marcus Odom' };
 const PAUL = { personaId: 'skeptic', speaker: 'Paul Rosenbaum' };
 const JORDAN = { personaId: 'insider', speaker: 'Jordan Blake' };
 
@@ -422,11 +422,11 @@ export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiti
 // can constrain personaId to one of 4 values, but it can't cross-validate
 // that whichever speaker name the model also writes actually matches that
 // personaId, and in testing it didn't always: one real response tagged a
-// Jordan Blake line with personaId "homer" (Marcus's id), which would have
+// Jordan Blake line with personaId "trenches" (Marcus's id), which would have
 // rendered with the wrong headshot/color in the UI. Deriving speaker from
 // personaId programmatically after the fact removes that failure mode
 // entirely instead of just hoping the model keeps them in sync.
-const PERSONA_SPEAKER_BY_ID = { analyst: KIRK.speaker, homer: MARCUS.speaker, skeptic: PAUL.speaker, insider: JORDAN.speaker };
+const PERSONA_SPEAKER_BY_ID = { analyst: KIRK.speaker, trenches: MARCUS.speaker, skeptic: PAUL.speaker, insider: JORDAN.speaker };
 
 const RECAP_SHOW_RESPONSE_SCHEMA = {
   type: 'object',
@@ -444,7 +444,7 @@ const RECAP_SHOW_RESPONSE_SCHEMA = {
             items: {
               type: 'object',
               properties: {
-                personaId: { type: 'string', enum: ['analyst', 'homer', 'skeptic', 'insider'] },
+                personaId: { type: 'string', enum: ['analyst', 'trenches', 'skeptic', 'insider'] },
                 text: { type: 'string' },
               },
               required: ['personaId', 'text'],
@@ -459,7 +459,7 @@ const RECAP_SHOW_RESPONSE_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          personaId: { type: 'string', enum: ['analyst', 'homer', 'skeptic', 'insider'] },
+          personaId: { type: 'string', enum: ['analyst', 'trenches', 'skeptic', 'insider'] },
           teamName: { type: 'string' },
           teamShort: { type: 'string' },
           colors: {

@@ -31,6 +31,28 @@ const DIALOGUE_SPEAKER_CONSISTENCY_RULE = [
   'If this artifact has multiple personas speaking in sequence: a persona\'s own line must never refer to themselves in the third person or address themselves by their own name/nickname (e.g. Marcus "Big Mo" Odom\'s own lines must never say "Big Mo" - that nickname is only for the OTHER personas to call him). When a line is reacting to or agreeing with what the immediately preceding speaker said, address that PREVIOUS speaker\'s real name, not your own. Before finalizing each line, check who is actually speaking it and make sure the words make sense coming from that specific person, not the person they\'re reacting to.',
 ].join('\n');
 
+// Every artifact that asks the model for a `personaId` (pundits, recap
+// show, gameday preview) uses the same fixed 4-value enum. This used to
+// include "homer" for Marcus Odom, which collided with Jordan Blake's own
+// persona spec literally describing HIM as "The Enthusiastic Homer" - a
+// strong enough textual signal that the model consistently swapped Marcus's
+// and Jordan's *content* under the two ids even after being told the
+// mapping explicitly (confirmed in real output: Marcus's generated line
+// talked Big Ten/Michigan, Jordan's talked trenches, while a downstream
+// personaId->speaker-name lookup papered over just the label mismatch, not
+// the underlying content swap). Marcus's id was renamed to "trenches" to
+// remove the collision at the source - this rule is now a defense-in-depth
+// backstop for any other persona/id pairing that isn't as obviously
+// mismatched as "homer" was.
+const PERSONA_ID_MAPPING_RULE = [
+  '## PERSONA ID MAPPING',
+  'personaId is a fixed application identifier, not a description - do not infer it from how a persona is described. Use exactly this mapping, with no exceptions:',
+  '- personaId "analyst" = Kirk Fowler',
+  '- personaId "trenches" = Marcus "Big Mo" Odom',
+  '- personaId "skeptic" = Paul Rosenbaum',
+  '- personaId "insider" = Jordan Blake',
+].join('\n');
+
 // Jordan Blake and Marcus Odom's persona specs both call for frequent
 // laughter as part of their voice - left unconstrained, that tends to come
 // out as literal "Hahaha!"/"haha" spelled into the dialogue text itself.
@@ -79,6 +101,8 @@ export function assembleNarrativePrompt({ sources, dataContext, artifactInstruct
     'The four recurring personas you are writing for/as are defined here - stay strictly in these established voices, do not invent a fifth:',
     '',
     sources.personas,
+    '',
+    PERSONA_ID_MAPPING_RULE,
     '',
     RATING_LANGUAGE_RULE,
     '',

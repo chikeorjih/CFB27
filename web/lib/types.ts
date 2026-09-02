@@ -396,10 +396,19 @@ export interface HeroImageMeta {
   prompt: string;
 }
 
+export interface DynastyInfo {
+  id: string;
+  name: string;
+  sourceFile: string;
+  weekCount: number;
+  latestExportedAt: string;
+}
+
 export interface Manifest {
   generatedAt: string;
-  currentSnapshot: { snapshotId: string; seasonYear: number; week: number };
-  availableSnapshots: { snapshotId: string; seasonYear: number; week: number; gameWeek: number | null }[];
+  currentSnapshot: { snapshotId: string; dynastyId: string; seasonYear: number; week: number };
+  availableSnapshots: { snapshotId: string; dynastyId: string; seasonYear: number; week: number; gameWeek: number | null }[];
+  dynasties: DynastyInfo[];
   archiveDepth: number;
   userTeamId: number;
   userTeamName: string;

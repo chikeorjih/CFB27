@@ -10,7 +10,7 @@ import { generateJSON } from './llm/index.js';
 import { assembleNarrativePrompt } from './llm/promptAssembly.js';
 
 const KIRK = { personaId: 'analyst', speaker: 'Kirk Fowler' };
-const MARCUS = { personaId: 'homer', speaker: 'Marcus Odom' };
+const MARCUS = { personaId: 'trenches', speaker: 'Marcus Odom' };
 const PAUL = { personaId: 'skeptic', speaker: 'Paul Rosenbaum' };
 const JORDAN = { personaId: 'insider', speaker: 'Jordan Blake' };
 const PERSONAS = [KIRK, MARCUS, PAUL, JORDAN];

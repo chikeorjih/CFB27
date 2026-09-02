@@ -1,15 +1,19 @@
 import FranchiseFile from 'madden-franchise';
+import { dynastyIdForFile } from './paths.js';
 
 export async function openFranchise(filePath) {
   return FranchiseFile.create(filePath);
 }
 
-// The one place the "y<year>-wk<week>" snapshot ID format is defined -
-// snapshot.js and watch.js both need to produce/compare the exact same
-// string for the exact same save, so it lives here rather than being
-// duplicated in each.
-export function formatSnapshotId(year, week) {
-  return `y${year}-wk${String(week).padStart(2, '0')}`;
+// The one place the "<dynastyId>__y<year>-wk<week>" snapshot ID format is
+// defined - snapshot.js and watch.js both need to produce/compare the exact
+// same string for the exact same save, so it lives here rather than being
+// duplicated in each. The dynastyId prefix is what keeps two different save
+// files from colliding/interleaving when they happen to reach the same
+// in-game (year, week) - confirmed this actually happens with real data
+// (two different saves both landed weeks in "y0-wk*" before this existed).
+export function formatSnapshotId(dynastyId, year, week) {
+  return `${dynastyId}__y${year}-wk${String(week).padStart(2, '0')}`;
 }
 
 // Cheap peek at just the current season/week from a save file - reads only
@@ -21,10 +25,12 @@ export async function peekSeasonWeek(filePath) {
   const { records } = await readAll(franchise, 'SeasonInfo');
   const seasonInfo = records[0];
   if (!seasonInfo) throw new Error('SeasonInfo table not found or empty - cannot determine current week.');
+  const dynastyId = dynastyIdForFile(filePath);
   return {
     year: seasonInfo.CurrentYear,
     week: seasonInfo.CurrentWeek,
-    snapshotId: formatSnapshotId(seasonInfo.CurrentYear, seasonInfo.CurrentWeek),
+    dynastyId,
+    snapshotId: formatSnapshotId(dynastyId, seasonInfo.CurrentYear, seasonInfo.CurrentWeek),
   };
 }
 

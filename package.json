@@ -10,6 +10,7 @@
     "generate-narratives": "node src/generateNarratives.js",
     "generate-hero-image": "node src/generateHeroImage.js",
     "watch": "node src/watch.js",
+    "launch": "node src/launch.js",
     "list-tables": "node src/listTables.js"
   },
   "keywords": [

@@ -93,23 +93,16 @@ function PunditCard({ take, teamName, onOpen }: { take: PunditTake; teamName: st
           <div className="flex shrink-0 items-center gap-3">
             <Avatar take={take} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{take.name}</p>
+              <p className="truncate text-sm font-semibold text-foreground">{take.name}</p>
             </div>
           </div>
 
           <p className="mt-4 line-clamp-4 shrink-0 text-xs italic leading-snug text-muted">&ldquo;{take.weekRecap}&rdquo;</p>
 
-          <p className="eyebrow mt-3 shrink-0 text-[10px]" style={{ color: take.colors.primary }}>
-            On {teamName}
-          </p>
-          <p className="mt-1 line-clamp-6 flex-1 text-xs leading-snug text-foreground/95">{take.teamTake}</p>
+          <p className="eyebrow mt-3 shrink-0 text-[10px] text-foreground">On {teamName}</p>
+          <p className="mt-1 line-clamp-6 flex-1 text-xs leading-snug text-muted">{take.teamTake}</p>
 
-          <div
-            className="mt-4 shrink-0 px-3 py-2 text-xs font-semibold"
-            style={{ background: `${take.colors.primary}22`, color: take.colors.secondary }}
-          >
-            {take.verdict}
-          </div>
+          <div className="mt-4 shrink-0 px-3 py-2 text-xs font-semibold text-muted">{take.verdict}</div>
 
           <span className="eyebrow mt-3 flex shrink-0 items-center gap-1 text-[10px] text-muted transition-colors group-hover:text-foreground">
             Read the full take

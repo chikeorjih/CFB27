@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { openFranchise, readAll, createTableCache, resolveRef, formatSnapshotId } from './lib/franchise.js';
+import { dynastyIdForFile } from './lib/paths.js';
 
 // Extracts one week's worth of data from a CFB27 dynasty save, scoped
 // tightly to what the three webapp screens actually need: a Top 25 board, a
@@ -291,6 +292,8 @@ async function main() {
     process.exit(1);
   }
 
+  const dynastyId = dynastyIdForFile(filePath);
+
   console.log(`Opening ${filePath} ...`);
   const franchise = await openFranchise(filePath);
   const tableCache = createTableCache(franchise);
@@ -399,7 +402,7 @@ async function main() {
     rivalries,
   };
 
-  const snapshotId = formatSnapshotId(seasonInfo.CurrentYear, seasonInfo.CurrentWeek);
+  const snapshotId = formatSnapshotId(dynastyId, seasonInfo.CurrentYear, seasonInfo.CurrentWeek);
   const outBase = path.resolve(outDirArg ?? 'data/snapshots');
   const outDir = path.join(outBase, snapshotId);
   await mkdir(outDir, { recursive: true });
@@ -419,6 +422,7 @@ async function main() {
 
   const meta = {
     snapshotId,
+    dynastyId,
     seasonYear: seasonInfo.CurrentYear,
     week: seasonInfo.CurrentWeek,
     weekType: seasonInfo.CurrentWeekType,
