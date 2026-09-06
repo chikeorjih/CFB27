@@ -3,16 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
-import Link from "next/link";
 import gsap from "gsap";
 import type { PunditTake } from "@/lib/types";
-import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
+import { getPunditPhoto } from "@/lib/punditPhotos";
 import { TiltCard } from "./TiltCard";
-
-function firstName(name: string): string {
-  // Skip title abbreviations like "Dr." so this reads "Sarah said", not "Dr. said"
-  return name.split(" ").find((w) => !w.endsWith(".")) ?? name.split(" ")[0];
-}
 
 function initials(name: string): string {
   return name
@@ -23,9 +17,9 @@ function initials(name: string): string {
     .slice(0, 2);
 }
 
-function Avatar({ take, size = "md" }: { take: PunditTake; size?: "md" | "lg" }) {
+function Avatar({ take, weekNumber, size = "md" }: { take: PunditTake; weekNumber: number; size?: "md" | "lg" }) {
   const dims = size === "lg" ? "h-14 w-14 text-base" : "h-11 w-11 text-sm";
-  const photo = PUNDIT_PHOTOS[take.id];
+  const photo = getPunditPhoto(take.id, weekNumber);
 
   if (photo) {
     return (
@@ -45,69 +39,94 @@ function Avatar({ take, size = "md" }: { take: PunditTake; size?: "md" | "lg" })
   );
 }
 
-// TiltCard keeps a persistent 3D transform on this button's parent (even at
-// rest, for the perspective tilt), and live backdrop-filter sampling through
-// a 3D-transformed ancestor is a known Firefox gap where it silently renders
-// as if unblurred - Chrome/Safari render it fine. Detected client-side after
-// mount (no reliable CSS-only way to target just the broken case) so only
-// Firefox pays for the pre-blurred fallback layer; everyone else keeps the
-// live backdrop-blur.
-function useIsFirefox(): boolean {
-  const [isFirefox, setIsFirefox] = useState(false);
-  useEffect(() => {
-    // One-time client-only browser sniff, deliberately starting from a fixed
-    // SSR-safe default (false) and flipping after mount rather than a lazy
-    // useState initializer - the latter would read `navigator` during the
-    // server render pass too and cause a hydration mismatch.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
-    setIsFirefox(/firefox/i.test(navigator.userAgent));
-  }, []);
-  return isFirefox;
-}
-
-function PunditCard({ take, teamName, onOpen }: { take: PunditTake; teamName: string; onOpen: (rect: DOMRect) => void }) {
-  const isFirefox = useIsFirefox();
+function PunditCard({
+  take,
+  teamName,
+  weekNumber,
+  onOpen,
+}: {
+  take: PunditTake;
+  teamName: string;
+  weekNumber: number;
+  onOpen: (rect: DOMRect) => void;
+}) {
+  const photo = getPunditPhoto(take.id, weekNumber);
+  // Marcus Spears and Desmond Howard read mirrored - text panel on the
+  // left, photo on the right - purely a visual variation across the grid;
+  // the persona ids ("trenches"/"insider") are unrelated to this, it's
+  // just the fixed pair the layout was flipped for.
+  const reversed = take.id === "trenches" || take.id === "insider";
+  // Desmond's photo set frames him right-of-center with his face in the
+  // upper third, so a plain centered crop leaves too much empty background
+  // in the shot - shift the focal point toward him instead.
+  const objectPosition = take.id === "insider" ? "72% 25%" : undefined;
   return (
-    <TiltCard intensity={10}>
+    <TiltCard intensity={6} className="mx-auto w-full max-w-[95%]">
       <button
         type="button"
         onClick={(e) => onOpen(e.currentTarget.getBoundingClientRect())}
-        style={{ "--pundit-color": take.colors.primary } as React.CSSProperties}
-        className={`group relative flex w-full cursor-pointer flex-col overflow-hidden border border-white/15 border-t-gray-600 text-left shadow-lg shadow-black/40 transition-colors duration-150 hover:border-[var(--pundit-color)] hover:shadow-xl hover:shadow-black/50 focus-visible:border-[var(--pundit-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pundit-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-background ${isFirefox ? "" : "bg-black/20 backdrop-blur-xl"}`}
+        style={{ "--pundit-color": take.colors.primary, background: "#0a0a0a" } as React.CSSProperties}
+        className={`group flex h-64 w-full cursor-pointer overflow-hidden border border-white/10 text-left shadow-lg shadow-black/40 transition-colors duration-150 hover:border-[var(--pundit-color)] focus-visible:border-[var(--pundit-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pundit-color)] focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-72 ${reversed ? "flex-row-reverse" : ""}`}
       >
-        {isFirefox && (
-          <>
-            <div
-              className="pointer-events-none absolute inset-0 scale-110"
-              style={{ backgroundImage: "url('/img/studiobkg.png')", backgroundSize: "cover", backgroundPosition: "center", filter: "blur(12px)" }}
+        {/* Photo area, ~55% width - a real headshot when one exists,
+            otherwise a team-color gradient placeholder (never a blank box). */}
+        <div className="relative w-[55%] shrink-0 overflow-hidden">
+          {photo ? (
+            <Image
+              src={photo}
+              alt={take.name}
+              fill
+              style={objectPosition ? { objectPosition } : undefined}
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              sizes="(min-width: 1024px) 30vw, 55vw"
             />
-            <div className="pointer-events-none absolute inset-0 bg-black/45" />
-          </>
-        )}
+          ) : (
+            <div
+              className="flex h-full w-full items-center justify-center"
+              style={{ background: `linear-gradient(155deg, ${take.colors.primary}, #0a0a0a)` }}
+            >
+              <span className="font-stat text-5xl font-bold" style={{ color: take.colors.secondary }}>
+                {initials(take.name)}
+              </span>
+            </div>
+          )}
+          {/* Seam gradient so the photo doesn't cut off with a hard vertical
+              edge against the dark text panel next to it - on whichever
+              side the text panel actually sits. */}
+          <div
+            className={`pointer-events-none absolute inset-y-0 w-10 ${
+              reversed ? "left-0 bg-gradient-to-l" : "right-0 bg-gradient-to-r"
+            } from-transparent to-[#0a0a0a]`}
+          />
+        </div>
 
-        {/* Fixed, non-stretching height so all four cards land on the exact
-            same size regardless of grid row or how much text a given week's
-            take happens to generate - the two variable-length fields (quote,
-            take) are clamped so they never grow past this box. */}
-        <div className="relative flex h-[26rem] flex-col overflow-hidden p-5">
-          <div className="flex shrink-0 items-center gap-3">
-            <Avatar take={take} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{take.name}</p>
+        {/* Dark panel, ~45% width - name/role up top, the pundit's
+            narrative as a large-quote-mark blockquote, verdict + CTA below. */}
+        <div className="flex w-[45%] shrink-0 flex-col justify-between bg-[#0a0a0a] p-5">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-white">{take.name}</p>
+            <p className="eyebrow mt-0.5 text-[10px] text-white/50">On {teamName}</p>
+
+            <div className="relative mt-3">
+              <span aria-hidden className="absolute -left-1 -top-3 select-none font-serif text-5xl leading-none text-white/10">
+                &ldquo;
+              </span>
+              <blockquote
+                className="relative line-clamp-6 border-l-2 pl-4 text-xs italic leading-relaxed text-white/90"
+                style={{ borderColor: take.colors.primary }}
+              >
+                {take.teamTake}
+              </blockquote>
             </div>
           </div>
 
-          <p className="mt-4 line-clamp-4 shrink-0 text-xs italic leading-snug text-muted">&ldquo;{take.weekRecap}&rdquo;</p>
-
-          <p className="eyebrow mt-3 shrink-0 text-[10px] text-foreground">On {teamName}</p>
-          <p className="mt-1 line-clamp-6 flex-1 text-xs leading-snug text-muted">{take.teamTake}</p>
-
-          <div className="mt-4 shrink-0 px-3 py-2 text-xs font-semibold text-muted">{take.verdict}</div>
-
-          <span className="eyebrow mt-3 flex shrink-0 items-center gap-1 text-[10px] text-muted transition-colors group-hover:text-foreground">
-            Read the full take
-            <span className="transition-transform duration-150 group-hover:translate-x-1">→</span>
-          </span>
+          <div className="mt-3 shrink-0">
+            <p className="line-clamp-2 text-xs font-semibold text-white/70">{take.verdict}</p>
+            <span className="eyebrow mt-2 flex items-center gap-1 text-[10px] text-white/50 transition-colors group-hover:text-white">
+              Read the full take
+              <span className="transition-transform duration-150 group-hover:translate-x-1">→</span>
+            </span>
+          </div>
         </div>
       </button>
     </TiltCard>
@@ -117,6 +136,7 @@ function PunditCard({ take, teamName, onOpen }: { take: PunditTake; teamName: st
 function PunditModal({
   take,
   teamName,
+  weekNumber,
   originRect,
   closing,
   onRequestClose,
@@ -124,6 +144,7 @@ function PunditModal({
 }: {
   take: PunditTake;
   teamName: string;
+  weekNumber: number;
   originRect: DOMRect | null;
   closing: boolean;
   onRequestClose: () => void;
@@ -209,7 +230,7 @@ function PunditModal({
         <div className="max-h-[80vh] overflow-y-auto p-6 sm:p-8">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-4">
-              <Avatar take={take} size="lg" />
+              <Avatar take={take} weekNumber={weekNumber} size="lg" />
               <h3 className="font-headline text-xl font-semibold">{take.name}</h3>
             </div>
             <button
@@ -222,34 +243,18 @@ function PunditModal({
             </button>
           </div>
 
-          <p className="mt-6 text-base italic leading-relaxed text-muted">&ldquo;{take.weekRecap}&rdquo;</p>
-
-          {take.memory && (
-            <div className="mt-6 border border-border/60 bg-surface-raised p-4">
-              <p className="eyebrow mb-1 text-[10px] text-muted">Last Week, {firstName(take.name)} Said</p>
-              <p className="text-sm italic text-foreground/90">&ldquo;{take.memory.saidLastWeek}&rdquo;</p>
-            </div>
-          )}
-
           <div className="mt-6 space-y-4">
             <div>
               <p className="eyebrow mb-1 text-[10px]" style={{ color: take.colors.primary }}>
                 On {teamName}
               </p>
-              <p className="text-lg leading-relaxed text-foreground/95">{take.teamTake}</p>
+              <p className="text-sm leading-relaxed text-foreground/90">{take.teamTake}</p>
             </div>
             {take.detailedSummary.map((para, i) => (
-              <p key={i} className="text-sm leading-relaxed text-foreground/85">
+              <p key={i} className="text-sm leading-relaxed text-foreground/90">
                 {para}
               </p>
             ))}
-          </div>
-
-          <div
-            className="mt-6 px-4 py-3 text-sm font-semibold"
-            style={{ background: `${take.colors.primary}22`, color: take.colors.secondary }}
-          >
-            {take.verdict}
           </div>
         </div>
       </div>
@@ -260,15 +265,17 @@ function PunditModal({
 export function PunditsPanel({
   takes,
   teamName,
-  studioImage,
+  weekNumber,
+  // Currently unused - was for the removed link to Gameday Final. Kept as
+  // a prop (not deleted) so re-enabling that link later doesn't require
+  // re-threading it through the call site.
   snapshotId,
 }: {
   takes: PunditTake[];
   teamName: string;
-  studioImage: string;
+  weekNumber: number;
   snapshotId: string;
 }) {
-  const gamedayHref = `/week/${snapshotId}/gameday`;
   const [openId, setOpenId] = useState<string | null>(null);
   const [originRect, setOriginRect] = useState<DOMRect | null>(null);
   const [closing, setClosing] = useState(false);
@@ -303,56 +310,6 @@ export function PunditsPanel({
 
   return (
     <div className="@container flex h-full flex-col">
-      {/* Studio hero photo - flush against the panel's own edges (no padding
-          or margin), sized to roughly a quarter of the panel's height. Both
-          this and the header below link through to the (still-empty)
-          Gameday page for this week. */}
-      <Link href={gamedayHref} className="group relative block h-40 w-full shrink-0 overflow-hidden">
-        <Image src={studioImage} alt="Gameday Crew" fill priority className="object-cover object-[50%_38%] transition-transform duration-300 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, 100vw" />
-        <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-all duration-200 group-hover:bg-black/50 group-hover:opacity-100">
-          <span className="eyebrow flex items-center gap-1.5 text-xs text-white">
-            View Gameday
-            <span className="transition-transform duration-150 group-hover:translate-x-1">→</span>
-          </span>
-        </div>
-      </Link>
-
-      <div className="relative shrink-0 border-b border-t-1 border-border border-t-gray-400 px-6 py-2">
-        {/* Own blurred studio background, same glassy treatment as the
-            pundit cards - a plain `filter: blur()` on this layer's own
-            background image rather than backdrop-filter, since (unlike the
-            cards, which sample the shared image sitting behind them in the
-            grid below) there's nothing worth sampling directly behind this
-            row, so a live backdrop blur would just show empty page bg. */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className="absolute inset-0 scale-110"
-            style={{ backgroundImage: "url('/img/gamedaytitlebkg.png')", backgroundSize: "cover", backgroundPosition: "center", filter: "blur(0px)" }}
-          />
-          <div className="absolute inset-0 bg-black/15" />
-        </div>
-
-        <div className="relative flex items-center justify-between">
-          <Link href={gamedayHref} className="group flex items-center gap-2">
-            {/* Engraved-in-glass look: a dark shadow shifted up (the recess's
-                far wall blocking light from above) plus a faint light
-                highlight shifted down (the near wall catching it), the
-                inverse of a normal raised/embossed text shadow. */}
-            <h2 className="font-headline border border-white/15 bg-black/15 px-2 py-1 text-xl font-semibold text-white backdrop-blur-[3px] transition-colors">Gameday Crew</h2>
-            <span className="text-muted opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100">→</span>
-          </Link>
-          <span className="eyebrow bg-[rgba(198,87,40,1)] px-2 py-1 text-[11px] text-black">Weekly Roundtable</span>
-        </div>
-
-        {/* Drop shadow spilling onto the card grid below - a z-indexed
-            overlay extending past this row's own bottom edge (not clipped
-            by the background layer's own overflow-hidden above, and not
-            this row's own box-shadow, which would paint behind the grid's
-            background instead of over it) so it stays visible on top of
-            the grid's studio background and the cards themselves. */}
-        <div className="pointer-events-none absolute inset-x-0 top-full z-20 h-5 bg-gradient-to-b from-black/65 to-transparent" />
-      </div>
-
       {/* Studio photo as the backdrop behind the card grid (visible in the
           gaps/padding around the still-solid gray cards), darkened with a
           scrim so it reads as atmosphere rather than competing with the
@@ -360,16 +317,16 @@ export function PunditsPanel({
       <div className="relative flex-1">
         <div
           className="pointer-events-none absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url('/img/studiobkg.png')" }}
+          style={{ backgroundImage: "url('/img/set.jpg')" }}
         />
-        <div className="pointer-events-none absolute inset-0 bg-black/30" />
+        <div className="pointer-events-none absolute inset-0 bg-black/60" />
 
-        {/* Container query (not viewport) - this panel lives in a narrow rail
-            on desktop and full-width when stacked on mobile, so its column
-            count should track its own rendered width, not screen size. */}
-        <div className="relative grid gap-4 p-6 @sm:grid-cols-2 @2xl:grid-cols-4">
+        {/* Single stacked column - each card is now a wide two-column
+            (photo/blockquote) layout rather than a narrow tile, so it needs
+            most of the panel's own width rather than sharing a row. */}
+        <div className="relative flex flex-col gap-4 p-6">
           {takes.map((take) => (
-            <PunditCard key={take.id} take={take} teamName={teamName} onOpen={(rect) => openCard(take.id, rect)} />
+            <PunditCard key={take.id} take={take} teamName={teamName} weekNumber={weekNumber} onOpen={(rect) => openCard(take.id, rect)} />
           ))}
         </div>
       </div>
@@ -378,6 +335,7 @@ export function PunditsPanel({
           <PunditModal
             take={selected}
             teamName={teamName}
+            weekNumber={weekNumber}
             originRect={originRect}
             closing={closing}
             onRequestClose={requestClose}

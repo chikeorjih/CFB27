@@ -1,14 +1,15 @@
-import { getHeroImageMeta, getNationalStories, getPlayerSpotlight, getTeamReport, getTeamSpotlight } from "@/lib/data";
-import { TeamReportArticle } from "@/components/TeamReportArticle";
+import { getHeroImageMeta, getNationalStories, getPlayerSpotlight, getPostgameArticles, getTeamReport, getTeamSpotlight } from "@/lib/data";
+import { PostgameArticles } from "@/components/PostgameArticles";
 import { Reveal } from "@/components/Reveal";
 
 export default async function RivalsSportsPage({ params }: { params: Promise<{ snapshotId: string }> }) {
   const { snapshotId } = await params;
 
-  const [teamSpotlight, playerSpotlight, teamReport, nationalStories, heroImageMeta] = await Promise.all([
+  const [teamSpotlight, playerSpotlight, teamReport, postgame, nationalStories, heroImageMeta] = await Promise.all([
     getTeamSpotlight(snapshotId),
     getPlayerSpotlight(snapshotId),
     getTeamReport(snapshotId),
+    getPostgameArticles(snapshotId),
     getNationalStories(snapshotId),
     getHeroImageMeta(snapshotId),
   ]);
@@ -16,12 +17,13 @@ export default async function RivalsSportsPage({ params }: { params: Promise<{ s
   return (
     <main className="flex w-full flex-1 flex-col gap-6 px-6 py-6 lg:px-10">
       <Reveal>
-        <TeamReportArticle
+        <PostgameArticles
           snapshotId={snapshotId}
           teamName={teamSpotlight.team.name.display}
           nickname={teamSpotlight.team.name.nickname}
           colors={teamSpotlight.team.colors}
-          report={teamReport}
+          postgame={postgame}
+          teamReport={teamReport}
           playerSpotlight={playerSpotlight}
           nationalStories={nationalStories.stories}
           heroImageMeta={heroImageMeta}

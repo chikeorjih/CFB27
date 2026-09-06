@@ -9,10 +9,10 @@ import { pick } from './pundits.js';
 import { generateJSON } from './llm/index.js';
 import { assembleNarrativePrompt } from './llm/promptAssembly.js';
 
-const KIRK = { personaId: 'analyst', speaker: 'Kirk Fowler' };
-const MARCUS = { personaId: 'trenches', speaker: 'Marcus Odom' };
-const PAUL = { personaId: 'skeptic', speaker: 'Paul Rosenbaum' };
-const JORDAN = { personaId: 'insider', speaker: 'Jordan Blake' };
+const KIRK = { personaId: 'analyst', speaker: 'Rece Davis' };
+const MARCUS = { personaId: 'trenches', speaker: 'Marcus Spears' };
+const PAUL = { personaId: 'skeptic', speaker: 'Paul Finebaum' };
+const JORDAN = { personaId: 'insider', speaker: 'Desmond Howard' };
 const PERSONAS = [KIRK, MARCUS, PAUL, JORDAN];
 
 function say(persona, text) {
@@ -42,15 +42,18 @@ function makePick(seedBase, persona, team, reasonVariants) {
 }
 
 // The generic prediction core, shared by both the user's own game and the
-// national "big game of the week" (neither team is "mine" in that case).
-// `homerTeamId`, when set, gives Marcus his usual "stick with my guys
-// unless the numbers are real" bias; when null he falls back to a neutral
-// trenches read (offense-vs-defense edge) that doesn't favor either side.
+// national "big game of the week" (no bias toward either side in that
+// case). `homerTeamId`, when set, gives Marcus his usual bias toward the
+// dynasty team he's covering, unless the talent gap is too real to ignore -
+// he's still an outside analyst, never a member of that team, so the
+// generated text should read as a confident pick, not a claim of
+// ownership. When null he falls back to a neutral trenches read (offense-
+// vs-defense edge) that doesn't favor either side.
 export function buildMatchupPicks({ seedBase, teamA, teamB, isHomeA, homerTeamId }) {
   const homeTeam = isHomeA ? teamA : teamB;
   const picks = [];
 
-  // Kirk - eye test: overall team rating.
+  // Rece - eye test: overall team rating.
   const kirkWinner = (teamA.ratings.overall ?? 0) >= (teamB.ratings.overall ?? 0) ? teamA : teamB;
   picks.push(
     makePick(seedBase, KIRK, kirkWinner, [
@@ -72,12 +75,12 @@ export function buildMatchupPicks({ seedBase, teamA, teamB, isHomeA, homerTeamId
     marcusReasonVariants =
       marcusWinner.id === myTeam.id
         ? [
-            `I'm riding with my guys until somebody proves they can win in the trenches against us. That's ${marcusWinner.name.display}.`,
-            `Not overthinking this one - ${marcusWinner.name.display} wins it if we win up front, and I like our line.`,
+            `I'm riding with ${marcusWinner.name.display} until somebody proves they can beat them in the trenches. Show me otherwise.`,
+            `Not overthinking this one - ${marcusWinner.name.display} wins it if that front wins up front, and I like what I've seen from that line.`,
           ]
         : [
             `Hate to say it, but ${marcusWinner.name.display}'s front seven is the real deal right now. Can't ignore that on tape.`,
-            `I'll bet on my team every week, but ${marcusWinner.name.display} is just built different in the trenches this year.`,
+            `I usually stick with the team I'm covering, but ${marcusWinner.name.display} is just built different in the trenches this year.`,
           ];
   } else {
     const aEdge = (teamA.ratings.offense ?? 0) - (teamB.ratings.defense ?? 0);
@@ -117,7 +120,7 @@ export function buildMatchupPicks({ seedBase, teamA, teamB, isHomeA, homerTeamId
   }
   picks.push(makePick(seedBase, PAUL, paulWinner, paulReasonVariants));
 
-  // Jordan - insider: offensive rating comparison, playmaker-focused voice.
+  // Desmond - insider: offensive rating comparison, playmaker-focused voice.
   const jordanWinner = (teamA.ratings.offense ?? 0) >= (teamB.ratings.offense ?? 0) ? teamA : teamB;
   picks.push(
     makePick(seedBase, JORDAN, jordanWinner, [

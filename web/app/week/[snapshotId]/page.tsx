@@ -1,5 +1,4 @@
 import { getManifest, getPlayerSpotlight, getPundits, getTeamSpotlight } from "@/lib/data";
-import { getStudioImage } from "@/lib/studioImage";
 import { TeamSpotlight } from "@/components/TeamSpotlight";
 import { BoxScore } from "@/components/BoxScore";
 import { FlipCard } from "@/components/FlipCard";
@@ -18,7 +17,6 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
 
   const viewed = manifest.availableSnapshots.find((w) => w.snapshotId === snapshotId)!;
   const weekNumber = (viewed.gameWeek ?? viewed.week) + 1;
-  const studioImage = getStudioImage(weekNumber);
 
   return (
     <>
@@ -51,7 +49,7 @@ export default async function WeekPage({ params }: { params: Promise<{ snapshotI
                 slide needs to be physically contained instead. */}
             <div className="relative flex min-w-0 flex-col self-stretch overflow-hidden bg-surface">
               <Reveal delay={0.15} direction="left" className="flex min-h-0 flex-1 flex-col">
-                <PunditsPanel takes={pundits.takes} teamName={teamSpotlight.team.name.display} studioImage={studioImage} snapshotId={snapshotId} />
+                <PunditsPanel takes={pundits.takes} teamName={teamSpotlight.team.name.display} snapshotId={snapshotId} weekNumber={weekNumber} />
               </Reveal>
               {/* Left shadow so the Team Spotlight column reads as casting a
                   shadow onto this whole panel, not just a plain divider line -

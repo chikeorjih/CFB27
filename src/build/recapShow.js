@@ -28,10 +28,10 @@ function biggestFaller(top25) {
   return top25.teams.filter((t) => t.movement != null && t.movement < 0).sort((a, b) => (a.movement ?? 0) - (b.movement ?? 0))[0] ?? null;
 }
 
-const KIRK = { personaId: 'analyst', speaker: 'Kirk Fowler' };
-const MARCUS = { personaId: 'trenches', speaker: 'Marcus Odom' };
-const PAUL = { personaId: 'skeptic', speaker: 'Paul Rosenbaum' };
-const JORDAN = { personaId: 'insider', speaker: 'Jordan Blake' };
+const KIRK = { personaId: 'analyst', speaker: 'Rece Davis' };
+const MARCUS = { personaId: 'trenches', speaker: 'Marcus Spears' };
+const PAUL = { personaId: 'skeptic', speaker: 'Paul Finebaum' };
+const JORDAN = { personaId: 'insider', speaker: 'Desmond Howard' };
 
 function say(persona, text) {
   return { speaker: persona.speaker, personaId: persona.personaId, text };
@@ -62,29 +62,29 @@ function buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight) 
 
   const trenchLine = (eff.sacksFor ?? 0) >= 3
     ? pick(`${seedBase}-show-trench-dline`, [
-        `Kirk, it was the trenches, plain and simple. ${eff.sacksFor} sacks - my guys were setting the edge and living in the backfield all night. That's not a stat, that's a whooping.`,
-        `Start up front, Kirk. ${eff.sacksFor} sacks means that front seven flat out won the game before the box score even mattered.`,
+        `Rece, it was the trenches, plain and simple. ${eff.sacksFor} sacks - ${teamName}'s front was setting the edge and living in the backfield all night. That's not a stat, that's a whooping.`,
+        `Start up front, Rece. ${eff.sacksFor} sacks means that front seven flat out won the game before the box score even mattered.`,
       ])
     : (eff.sacksAllowed ?? 0) >= 3
       ? pick(`${seedBase}-show-trench-oline`, [
-          `Gotta keep it a hundred, Kirk - ${eff.sacksAllowed} sacks allowed means the O-line got bullied out there tonight. Hard conversation in that room this week.`,
+          `Gotta keep it a hundred, Rece - ${eff.sacksAllowed} sacks allowed means the O-line got bullied out there tonight. Hard conversation in that room this week.`,
           `I'll say it plain - ${eff.sacksAllowed} sacks allowed is on the offensive line, full stop. Can't protect the quarterback like that and expect to win consistently.`,
         ])
       : pick(`${seedBase}-show-trench-general`, [
-          `Kirk, it was about who wanted it more up front. ${won ? teamName : game.opponent.name} controlled the line of scrimmage, and you could see the fatigue setting in on the other sideline by the fourth quarter.`,
+          `Rece, it was about who wanted it more up front. ${won ? teamName : game.opponent.name} controlled the line of scrimmage, and you could see the fatigue setting in on the other sideline by the fourth quarter.`,
           `For me it always starts in the trenches, and ${won ? teamName : game.opponent.name} won that battle Saturday. Everything else on the stat sheet flows from there.`,
-          `Kirk, gap integrity was the story nobody's talking about. ${won ? teamName : game.opponent.name} controlled the line all four quarters, and that's grown man football.`,
+          `Rece, gap integrity was the story nobody's talking about. ${won ? teamName : game.opponent.name} controlled the line all four quarters, and that's grown man football.`,
         ]);
 
   const skepticLine = !won && isSEC
     ? pick(`${seedBase}-show-skeptic-secloss`, [
         `I'm not going to sugarcoat it - this is an unmitigated disaster for an SEC program. ${teamName} lost ${game.score.opponent}-${game.score.us}, and the SEC doesn't grade on a curve.`,
-        `No spin on this one, Kirk. ${teamName} lost ${game.score.opponent}-${game.score.us}, and for a program that's supposed to represent the SEC, that's an embarrassment.`,
+        `No spin on this one, Rece. ${teamName} lost ${game.score.opponent}-${game.score.us}, and for a program that's supposed to represent the SEC, that's an embarrassment.`,
       ])
     : !won
       ? pick(`${seedBase}-show-skeptic-loss`, [
           `Right on schedule, honestly. ${teamName} losing ${game.score.opponent}-${game.score.us} is exactly the kind of result I've been flagging.`,
-          `I called this one coming, Kirk. ${teamName} dropping this ${game.score.opponent}-${game.score.us} isn't a shock if you were watching closely.`,
+          `I called this one coming, Rece. ${teamName} dropping this ${game.score.opponent}-${game.score.us} isn't a shock if you were watching closely.`,
         ])
       : margin <= 10
         ? pick(`${seedBase}-show-skeptic-close`, [
@@ -129,7 +129,7 @@ function buildGameRecapSegment(seedBase, teamName, team, game, playerSpotlight) 
 // idea as the main buildGameRecapSegment below, and buildByeWeekPunditTakes
 // in pundits.js): Marcus takes the trenches angle on the notable game, Paul
 // takes the current Top 25 board itself (independent of any one game - true
-// to his conference-supremacy fixation), Jordan takes the scoring/playmaker
+// to his conference-supremacy fixation), Desmond takes the scoring/playmaker
 // angle. A separate segment builder rather than a branch inside
 // buildGameRecapSegment, so the normal (non-bye) game-recap path is
 // completely untouched by this existing at all.
@@ -143,7 +143,7 @@ function buildByeWeekRecapSegment(seedBase, teamName, weeklyGames, top25) {
   ]);
 
   const paulLine = pick(`${seedBase}-bye-show-paul`, [
-    `A bye week doesn't change the board, Kirk - ${secCount} SEC teams in this week's Top 25, same as it's been all year.`,
+    `A bye week doesn't change the board, Rece - ${secCount} SEC teams in this week's Top 25, same as it's been all year.`,
     `While ${teamName}'s off, the only story that matters to me is ${secCount} SEC teams still ranked. That doesn't take a week off.`,
   ]);
 
@@ -201,7 +201,7 @@ function buildConferenceDebateSegment(seedBase, top25) {
         `Let's talk bigger picture. Paul, who's got the toughest road in the country right now?`,
       ])),
       say(PAUL, pick(`${seedBase}-show-sec`, [
-        `It has to be the SEC, Kirk. ${secCount} teams in this week's Top 25 - that's not bias, that's just where the depth is. Everyone else is auditioning for second place.`,
+        `It has to be the SEC, Rece. ${secCount} teams in this week's Top 25 - that's not bias, that's just where the depth is. Everyone else is auditioning for second place.`,
         `Come on. ${secCount} SEC teams ranked this week and somehow this is still a debate? The eye test and the board agree for once.`,
       ])),
       say(MARCUS, pick(`${seedBase}-show-marcus-conf`, [
@@ -229,13 +229,13 @@ function buildSurviveAdvanceSegment(seedBase, faller) {
     id: 'survive-advance',
     heading: 'Survive and Advance',
     lines: [
-      say(KIRK, `${faller.team.name.display} dropped ${Math.abs(faller.movement ?? 0)} spot${Math.abs(faller.movement ?? 0) === 1 ? '' : 's'} this week. Jordan, did they get exposed, or was this just a rough Saturday?`),
+      say(KIRK, `${faller.team.name.display} dropped ${Math.abs(faller.movement ?? 0)} spot${Math.abs(faller.movement ?? 0) === 1 ? '' : 's'} this week. Desmond, did they get exposed, or was this just a rough Saturday?`),
       say(JORDAN, pick(`${seedBase}-show-jordan-faller`, [
         `A little of both, honestly. You saw some real cracks, but good teams find a way to win ugly on their bad days - and if they clean up the tape, this is a blip, not a trend.`,
         `I think it's a wake-up call more than a crisis. Nobody plays a perfect season. The question is how they respond to seeing that on film this week.`,
       ])),
       say(PAUL, pick(`${seedBase}-show-paul-faller`, [
-        `I'll be blunter than Jordan - this is exactly the kind of week that exposes a resume that was thinner than the ranking suggested. The board doesn't lie for long.`,
+        `I'll be blunter than Desmond - this is exactly the kind of week that exposes a resume that was thinner than the ranking suggested. The board doesn't lie for long.`,
         `Chalk it up to a trap-game spot if you want, but the committee is watching every result right now. One more week like that and the conversation changes fast.`,
       ])),
     ],
@@ -337,7 +337,7 @@ function buildHelmetStickers(seedBase, weeklyGames) {
     });
   }
 
-  // Kirk - eye test: the most complete winning performance, total yards.
+  // Rece - eye test: the most complete winning performance, total yards.
   const kirkPick = bestUnused(weeklyGames, usedIds, (g) => g.winnerEfficiency.totalYards ?? 0);
   if (kirkPick) {
     crown(KIRK, kirkPick, `${kirkPick.winnerEfficiency.totalYards ?? '—'} total yds, won by ${kirkPick.margin}`, [
@@ -375,7 +375,7 @@ function buildHelmetStickers(seedBase, weeklyGames) {
     ]);
   }
 
-  // Jordan - explosive offense: most points scored by a winning team.
+  // Desmond - explosive offense: most points scored by a winning team.
   const jordanPick = bestUnused(weeklyGames, usedIds, (g) => g.winnerScore);
   if (jordanPick) {
     crown(JORDAN, jordanPick, `${jordanPick.winnerScore} points`, [
@@ -422,7 +422,7 @@ export function buildRecapShow({ top25, teamSpotlight, playerSpotlight, recruiti
 // can constrain personaId to one of 4 values, but it can't cross-validate
 // that whichever speaker name the model also writes actually matches that
 // personaId, and in testing it didn't always: one real response tagged a
-// Jordan Blake line with personaId "trenches" (Marcus's id), which would have
+// Desmond Howard line with personaId "trenches" (Marcus's id), which would have
 // rendered with the wrong headshot/color in the UI. Deriving speaker from
 // personaId programmatically after the fact removes that failure mode
 // entirely instead of just hoping the model keeps them in sync.

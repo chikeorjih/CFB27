@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { GamedayPreviewData, HeroImageMeta, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PollsData, PunditsData, RecapShowData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
+import type { GamedayPreviewData, HeroImageMeta, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PollsData, PostgameArticlesData, PunditsData, RecapShowData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
 
 // The parser (../src/snapshot.js + ../src/build.js) writes here. This app
 // only reads it - re-run `npm run snapshot` + `npm run build` in the repo
@@ -27,6 +27,7 @@ export const getPolls = (snapshotId: string) => loadJson<PollsData>('weeks', sna
 export const getTeamSpotlight = (snapshotId: string) => loadJson<TeamSpotlightData>('weeks', snapshotId, 'team-spotlight');
 export const getPlayerSpotlight = (snapshotId: string) => loadJson<PlayerSpotlightData>('weeks', snapshotId, 'player-spotlight');
 export const getTeamReport = (snapshotId: string) => loadJson<TeamReportData>('weeks', snapshotId, 'team-report');
+export const getPostgameArticles = (snapshotId: string) => loadJson<PostgameArticlesData>('weeks', snapshotId, 'postgame-articles');
 export const getPundits = (snapshotId: string) => loadJson<PunditsData>('weeks', snapshotId, 'pundits');
 export const getRecapShow = (snapshotId: string) => loadJson<RecapShowData>('weeks', snapshotId, 'recap-show');
 export const getGamedayPreview = (snapshotId: string) => loadJson<GamedayPreviewData>('weeks', snapshotId, 'gameday-preview');

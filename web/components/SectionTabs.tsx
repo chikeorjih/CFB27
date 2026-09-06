@@ -16,8 +16,11 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
 
   const tabs = [
     { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview && !isRivalsSports && !isPolls },
-    { label: "Gameday Final", href: `/week/${snapshotId}/gameday`, active: isGameday },
-    { label: "Gameday Preview", href: `/week/${snapshotId}/gameday-preview`, active: isPreview },
+    // Gameday Final and Gameday Preview tabs intentionally not listed here -
+    // both pages/features still exist (web/app/week/[snapshotId]/gameday/
+    // and .../gameday-preview/), just not linked from anywhere in the nav.
+    // isGameday/isPreview above still drive the Recap tab's "not active"
+    // check in case someone reaches either page directly.
     {
       label: <OnLogo />,
       href: `/week/${snapshotId}/rivals-sports`,

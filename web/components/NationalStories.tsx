@@ -67,7 +67,7 @@ function StoryModal({ story, onClose }: { story: NationalStory; onClose: () => v
 
 // Three national story cards at the top of the On10 page's right rail -
 // each opens the full story in a modal on click. Lives here (not inline in
-// TeamReportArticle) since the open/close state needs a client component.
+// PostgameArticles) since the open/close state needs a client component.
 export function NationalStories({ stories }: { stories: NationalStory[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const selected = stories.find((s) => s.id === openId) ?? null;

@@ -67,6 +67,8 @@ export interface EfficiencyBlock {
   totalYards: number | null;
   passingYards: number | null;
   rushingYards: number | null;
+  rushAttempts: number | null;
+  passAttempts: number | null;
   penaltyYards: number | null;
   penalties: number | null;
   yardsPerPlayProxy: number | null;
@@ -128,18 +130,21 @@ export interface PassingLine extends BoxScorePlayerBase {
   yards: number;
   tds: number;
   ints: number;
+  longest: number;
 }
 
 export interface RushingLine extends BoxScorePlayerBase {
   carries: number;
   yards: number;
   tds: number;
+  longest: number;
 }
 
 export interface ReceivingLine extends BoxScorePlayerBase {
   catches: number;
   yards: number;
   tds: number;
+  longest: number;
 }
 
 export interface TurnoverLine extends BoxScorePlayerBase {
@@ -159,6 +164,14 @@ export interface TrenchesLine extends BoxScorePlayerBase {
   sacksAllowed: number;
 }
 
+export interface SpecialTeamsLine extends BoxScorePlayerBase {
+  fgMade: number;
+  fgAttempts: number;
+  fgLongest: number;
+  puntAttempts: number;
+  puntNetYards: number;
+}
+
 export interface PlayerBoxScoreBreakdown {
   passing: PassingLine[];
   rushing: RushingLine[];
@@ -166,6 +179,7 @@ export interface PlayerBoxScoreBreakdown {
   turnovers: TurnoverLine[];
   defense: DefenseLine[];
   trenches: TrenchesLine[];
+  specialTeams: SpecialTeamsLine[];
 }
 
 export interface PlayerSpotlightData {
@@ -211,6 +225,32 @@ export interface TeamReportData {
   };
   nextGame: NextGame | null;
   article: TeamReportArticleProse;
+}
+
+export interface ReportCardSection {
+  unit: 'RUSHING OFFENSE' | 'PASSING OFFENSE' | 'RUSHING DEFENSE' | 'PASSING DEFENSE' | 'SPECIAL TEAMS' | 'OVERALL';
+  grade: string;
+  body: string;
+}
+
+export interface ReportCardArticle {
+  title: string;
+  sections: ReportCardSection[];
+  upNext: string;
+}
+
+export interface RewatchArticle {
+  title: string;
+  items: string[];
+  closingThought: string;
+}
+
+export interface PostgameArticlesData {
+  generatedAt: string;
+  snapshotId: string;
+  reportCard: ReportCardArticle | null;
+  rewatch: RewatchArticle | null;
+  note?: string;
 }
 
 export interface PunditMemory {

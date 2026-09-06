@@ -6,6 +6,7 @@ import { generateRecapShowLLM } from './build/recapShow.js';
 import { generateGamedayPreviewLLM } from './build/gamedayPreview.js';
 import { generateNationalStoriesLLM } from './build/nationalStories.js';
 import { generateTeamReportArticleLLM } from './build/teamReportArticle.js';
+import { generatePostgameArticlesLLM } from './build/postgameArticles.js';
 import { buildDataContext } from './build/llm/promptContext.js';
 import { loadNarrativeSources } from './build/llm/promptAssembly.js';
 import { LlmNotConfiguredError } from './build/llm/index.js';
@@ -132,6 +133,18 @@ const ARTIFACTS = [
       // recruiting/nextGame are pure data (see src/build.js), not narrative -
       // keep them untouched, only the prose paragraphs get replaced.
       return { ...existing, article };
+    },
+  },
+  {
+    key: 'postgameArticles',
+    file: 'postgame-articles',
+    async generate({ sources, dataContext, weekDir, seasonContext }) {
+      // Same bye-week/no-game reasoning as the other artifacts above - see
+      // src/build/postgameArticles.js's isByeWeek branch.
+      if (seasonContext?.isByeWeek || !dataContext.game) return null;
+      const { reportCard, rewatch } = await generatePostgameArticlesLLM({ sources, dataContext });
+      const existing = await loadJson(weekDir, 'postgame-articles');
+      return { ...existing, reportCard, rewatch };
     },
   },
 ];

@@ -1,20 +1,20 @@
 import Image from "next/image";
 import { getManifest, getPlayoffBracket, getRecapShow, getSeasonContext } from "@/lib/data";
 import { getStudioImage } from "@/lib/studioImage";
-import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
+import { getPunditPhoto } from "@/lib/punditPhotos";
 import { PUNDIT_COLORS } from "@/lib/punditColors";
 import { Reveal } from "@/components/Reveal";
 import { TeamBadge } from "@/components/TeamBadge";
 import { PlayoffBracket } from "@/components/PlayoffBracket";
 import type { HelmetSticker, RecapShowLine, Top25TickerGame } from "@/lib/types";
 
-// Kirk hosts/asks the questions, so his lines anchor the left side of the
+// Rece hosts/asks the questions, so his lines anchor the left side of the
 // conversation like a chat thread; the three panelists responding to him
 // anchor the right side.
 const HOST_PERSONA_ID = "analyst";
 
-function ScriptLine({ line }: { line: RecapShowLine }) {
-  const photo = PUNDIT_PHOTOS[line.personaId];
+function ScriptLine({ line, weekNumber }: { line: RecapShowLine; weekNumber: number }) {
+  const photo = getPunditPhoto(line.personaId, weekNumber);
   const color = PUNDIT_COLORS[line.personaId] ?? "#999";
   const isHost = line.personaId === HOST_PERSONA_ID;
 
@@ -40,8 +40,8 @@ function ScriptLine({ line }: { line: RecapShowLine }) {
 // there, and the pundit's headshot moves to the small corner badge (where
 // the logo used to sit) since the persona is the "known" element and the
 // team is what's new each week.
-function HelmetStickerCard({ sticker }: { sticker: HelmetSticker }) {
-  const photo = PUNDIT_PHOTOS[sticker.personaId];
+function HelmetStickerCard({ sticker, weekNumber }: { sticker: HelmetSticker; weekNumber: number }) {
+  const photo = getPunditPhoto(sticker.personaId, weekNumber);
 
   return (
     <div className="flex flex-col border border-border">
@@ -182,6 +182,67 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
                   <div className="pointer-events-none absolute inset-0 bg-black/50" />
 
                   {/* Drop shadow spilling down from the hero section above -
+   
+   1788366876245_image.png
+   create a prompt for claude code to build an html panel based on this image
+   
+   Thought for 8s
+   Here's a ready-to-use prompt for Claude Code to recreate this ESPN-style social media post panel as an HTML component. I've used placeholder content in the prompt so you can swap in real details — that avoids attributing a quote to a real person for an event that hasn't happened.
+   
+   Build a single-file, responsive HTML component that recreates an ESPN-style 
+   Instagram/social post card. Use inline CSS only (no external files).
+   
+   LAYOUT: Two-column card, max-width ~900px, dark theme (#0a0a0a background), 
+   rounded corners (~12px), subtle border.
+   
+   LEFT COLUMN (roughly 55% width):
+   - A photo area (use a placeholder image or gradient background) showing a 
+     celebratory sports moment with confetti overlay effect (small red/white 
+     rectangles scattered via CSS, rotated at random angles)
+   - Bottom-left overlay banner (dark red background, white text):
+     - Small eyebrow text: "2X [CHAMPIONSHIP TITLE]"
+     - Large bold headline: "[TEAM NAME]"
+     - A gold/yellow pill badge below it: "BACK-TO-BACK"
+   - Top-left corner: network logo badge (e.g. "ESPN" in a red rounded box)
+   
+   RIGHT COLUMN (roughly 45% width), dark background, padded:
+   - Header row: circular avatar, bold account name, blue verified checkmark 
+     icon, gray timestamp ("31m")
+   - Post caption text (white/light gray): a few lines mentioning who said 
+     something to whom, after winning an event, with a final colon
+   - Blockquote styled with a large decorative quotation mark, italic or 
+     regular white text, indented, for the quote itself
+   - A line of hashtags in orange/gold text, separated by " | "
+   - Divider line
+   - "View all X comments" gray link text
+   - 3 sample comments, each with: small circular avatar, bold username, 
+     gray timestamp, comment text on the next line
+   - Bottom engagement bar with icons + counts: heart icon (likes), speech 
+     bubble icon (comments), share/retweet icon (shares)
+   
+   STYLING DETAILS:
+   - Font: system sans-serif stack (-apple-system, Segoe UI, Roboto, etc.)
+   - White/light-gray text on dark backgrounds throughout
+   - Small icons can be inline SVGs (heart, comment bubble, share arrow, 
+     verified checkmark)
+   - Make it responsive: stack columns vertically on screens under 600px
+   
+   CONTENT: Use placeholder/generic values for team names, usernames, quotes, 
+   and stats so I can swap in real details afterward — don't invent quotes 
+   attributed to real people or real events.
+   
+   Save the result as a single .html file I can open directly in a browser.
+   A couple of notes:
+   
+   I left the actual names, quote, and matchup as placeholders on purpose — the image shows a specific real coach and reporter tied to a 2026–2027 championship game that hasn't happened yet, so I didn't want to bake a fabricated quote from real people into the prompt.
+   If you want, tell me the real details you do want in there (once they're real/confirmed) and I can fold them into a finished HTML file directly instead of just the prompt.
+   
+   
+   Write a message…
+   
+   
+   Claude is AI and can make mistakes. Please double-check responses.
+   Preview of 1788366876245_image.png
                       an overlay painted after the scrollable content (not
                       this strip's own box-shadow, which would sit behind
                       the chat background/bubbles) so it stays visible over
@@ -196,7 +257,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
                           <p className="eyebrow mb-2 text-[10px] text-white/50">{segment.heading}</p>
                           <div className="space-y-3">
                             {segment.lines.map((line, i) => (
-                              <ScriptLine key={i} line={line} />
+                              <ScriptLine key={i} line={line} weekNumber={weekNumber} />
                             ))}
                           </div>
                         </div>
@@ -215,7 +276,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
               <div className="relative flex h-[46rem] flex-col overflow-hidden">
                 <div
                   className="pointer-events-none absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: "url('/img/studiobkg.png')" }}
+                  style={{ backgroundImage: "url('/img/set.jpg')" }}
                 />
                 <div className="pointer-events-none absolute inset-0 bg-black/30" />
 
@@ -227,7 +288,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
                   {show.helmetStickers.length > 0 ? (
                     <div className="mt-5 grid flex-1 grid-cols-2 gap-3 overflow-y-auto">
                       {show.helmetStickers.map((sticker, i) => (
-                        <HelmetStickerCard key={i} sticker={sticker} />
+                        <HelmetStickerCard key={i} sticker={sticker} weekNumber={weekNumber} />
                       ))}
                     </div>
                   ) : (

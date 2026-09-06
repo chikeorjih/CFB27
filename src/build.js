@@ -5,6 +5,7 @@ import { buildRecapShow } from './build/recapShow.js';
 import { buildGamedayPreview, buildBigGameOfTheWeek, buildPreviewScript, buildMatchupPicks } from './build/gamedayPreview.js';
 import { buildNationalStories } from './build/nationalStories.js';
 import { buildTeamReportArticle } from './build/teamReportArticle.js';
+import { buildPostgameArticles } from './build/postgameArticles.js';
 import { buildSeasonContext } from './build/seasonPhase.js';
 import { buildPowerRankings } from './build/powerRankings.js';
 import { buildFreshmanImpact } from './build/freshmanImpact.js';
@@ -249,6 +250,8 @@ function computeEfficiency(stats) {
     totalYards: s.TOTALYARDS ?? null,
     passingYards: s.OFFPASSYARDS ?? null,
     rushingYards: s.OFFRUSHYARDS ?? null,
+    rushAttempts: s.RUSHATTEMPTS ?? null,
+    passAttempts: s.PASSATTEMPTS ?? null,
     penaltyYards: s.PENALTYYARDS ?? null,
     penalties: s.PENALTIES ?? null,
     yardsPerPlayProxy: plays > 0 ? Number(((s.OFFYARDS ?? 0) / plays).toFixed(2)) : null,
@@ -398,24 +401,33 @@ function buildPlayerBoxScore(performers) {
   const offense = performers.filter((p) => p.statType === 'GameOffensiveStats');
   const defense = performers.filter((p) => p.statType === 'GameDefensiveStats');
   const oline = performers.filter((p) => p.statType === 'GameOLineStats');
+  const kicking = performers.filter((p) => p.statType === 'GameKickingStats');
 
   const passing = offense
     .filter((p) => (p.stats.PASSATTEMPTS ?? 0) > 0)
     .sort((a, b) => (b.stats.PASSYARDS ?? 0) - (a.stats.PASSYARDS ?? 0))
     .slice(0, 2)
-    .map((p) => ({ ...base(p), comp: p.stats.PASSCOMPLETED ?? 0, att: p.stats.PASSATTEMPTS ?? 0, yards: p.stats.PASSYARDS ?? 0, tds: p.stats.PASSTDS ?? 0, ints: p.stats.PASSINTS ?? 0 }));
+    .map((p) => ({
+      ...base(p),
+      comp: p.stats.PASSCOMPLETED ?? 0,
+      att: p.stats.PASSATTEMPTS ?? 0,
+      yards: p.stats.PASSYARDS ?? 0,
+      tds: p.stats.PASSTDS ?? 0,
+      ints: p.stats.PASSINTS ?? 0,
+      longest: p.stats.PASSLONGEST ?? 0,
+    }));
 
   const rushing = offense
     .filter((p) => (p.stats.RUSHATTEMPTS ?? 0) > 0)
     .sort((a, b) => (b.stats.RUSHYARDS ?? 0) - (a.stats.RUSHYARDS ?? 0))
     .slice(0, 4)
-    .map((p) => ({ ...base(p), carries: p.stats.RUSHATTEMPTS ?? 0, yards: p.stats.RUSHYARDS ?? 0, tds: p.stats.RUSHTDS ?? 0 }));
+    .map((p) => ({ ...base(p), carries: p.stats.RUSHATTEMPTS ?? 0, yards: p.stats.RUSHYARDS ?? 0, tds: p.stats.RUSHTDS ?? 0, longest: p.stats.RUSHLONGEST ?? 0 }));
 
   const receiving = offense
     .filter((p) => (p.stats.RECEIVECATCHES ?? 0) > 0)
     .sort((a, b) => (b.stats.RECEIVEYARDS ?? 0) - (a.stats.RECEIVEYARDS ?? 0))
     .slice(0, 4)
-    .map((p) => ({ ...base(p), catches: p.stats.RECEIVECATCHES ?? 0, yards: p.stats.RECEIVEYARDS ?? 0, tds: p.stats.RECEIVETDS ?? 0 }));
+    .map((p) => ({ ...base(p), catches: p.stats.RECEIVECATCHES ?? 0, yards: p.stats.RECEIVEYARDS ?? 0, tds: p.stats.RECEIVETDS ?? 0, longest: p.stats.RECEIVELONGEST ?? 0 }));
 
   const turnovers = defense
     .filter((p) => (p.stats.DSECINTS ?? 0) > 0 || (p.stats.DLINEFUMBLERECOVERIES ?? 0) > 0)
@@ -440,7 +452,20 @@ function buildPlayerBoxScore(performers) {
     .slice(0, 3)
     .map((p) => ({ ...base(p), pancakes: p.stats.OLINEPANCAKES ?? 0, sacksAllowed: p.stats.OLINESACKSALLOWED ?? 0 }));
 
-  return { passing, rushing, receiving, turnovers, defense: defenseTop, trenches };
+  const specialTeams = kicking
+    .filter((p) => (p.stats.KICKFGATTEMPTS ?? 0) > 0 || (p.stats.PUNTATTEMPTS ?? 0) > 0)
+    .sort((a, b) => (b.stats.KICKFGATTEMPTS ?? 0) + (b.stats.PUNTATTEMPTS ?? 0) - ((a.stats.KICKFGATTEMPTS ?? 0) + (a.stats.PUNTATTEMPTS ?? 0)))
+    .slice(0, 2)
+    .map((p) => ({
+      ...base(p),
+      fgMade: p.stats.KICKFGMADE ?? 0,
+      fgAttempts: p.stats.KICKFGATTEMPTS ?? 0,
+      fgLongest: p.stats.KICKFGLONGEST ?? 0,
+      puntAttempts: p.stats.PUNTATTEMPTS ?? 0,
+      puntNetYards: p.stats.PUNTNETYARDS ?? 0,
+    }));
+
+  return { passing, rushing, receiving, turnovers, defense: defenseTop, trenches, specialTeams };
 }
 
 // Every published game league-wide for a given week, winner/loser resolved
@@ -614,10 +639,10 @@ function selectBigGameOfTheWeek(candidates, teamsById, conferenceByTeamId, userT
 // here too since a week with no scheduled game (empty picks[]) still needs
 // a persona list to carry the running tally forward with zero new grades.
 const GAMEDAY_PICK_PERSONAS = [
-  { personaId: 'analyst', speaker: 'Kirk Fowler' },
-  { personaId: 'trenches', speaker: 'Marcus Odom' },
-  { personaId: 'skeptic', speaker: 'Paul Rosenbaum' },
-  { personaId: 'insider', speaker: 'Jordan Blake' },
+  { personaId: 'analyst', speaker: 'Rece Davis' },
+  { personaId: 'trenches', speaker: 'Marcus Spears' },
+  { personaId: 'skeptic', speaker: 'Paul Finebaum' },
+  { personaId: 'insider', speaker: 'Desmond Howard' },
 ];
 
 // Looks up the real outcome of a specific (week, teamA, teamB) matchup
@@ -898,6 +923,17 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     recruiting,
     nextGame: TeamReport.nextGame,
     article,
+  });
+
+  // The "OnE" page's two postgame articles (Report Card + Numbered
+  // Rewatch), replacing the old Beat Report - see
+  // src/build/postgameArticles.js. Same LLM-preservation guard as the rest
+  // of the narrative artifacts.
+  const postgameArticles = buildPostgameArticles({ teamSpotlight, playerSpotlight, nextGame: TeamReport.nextGame, top25, isByeWeek: seasonContext.isByeWeek });
+  await writeJsonUnlessLlmGenerated(weekOutDir, 'postgame-articles', 'postgameArticles', narrativeMeta, {
+    generatedAt,
+    snapshotId: meta.snapshotId,
+    ...postgameArticles,
   });
 
   // League-wide weekly results, keyed off the right "current week": normally

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { getGamedayPreview, getManifest, getSeasonContext } from "@/lib/data";
 import { getOutdoorImage } from "@/lib/outdoorImage";
-import { PUNDIT_PHOTOS } from "@/lib/punditPhotos";
+import { getPunditPhoto } from "@/lib/punditPhotos";
 import { PUNDIT_COLORS } from "@/lib/punditColors";
 import { Reveal } from "@/components/Reveal";
 import { TeamBadge } from "@/components/TeamBadge";
@@ -9,12 +9,12 @@ import { PredictionsReveal } from "@/components/PredictionsReveal";
 import type { GamedayPreviewOtherGame, GamedayPreviewPick, PickTallyEntry, RecapShowLine } from "@/lib/types";
 
 // Same chat-bubble treatment as the Gameday Final page's script, so the two
-// Gameday sub-pages read as one consistent format - Kirk anchors the left
+// Gameday sub-pages read as one consistent format - Rece anchors the left
 // side as the host, the other three respond from the right.
 const HOST_PERSONA_ID = "analyst";
 
-function ScriptLine({ line }: { line: RecapShowLine }) {
-  const photo = PUNDIT_PHOTOS[line.personaId];
+function ScriptLine({ line, weekNumber }: { line: RecapShowLine; weekNumber: number }) {
+  const photo = getPunditPhoto(line.personaId, weekNumber);
   const color = PUNDIT_COLORS[line.personaId] ?? "#999";
   const isHost = line.personaId === HOST_PERSONA_ID;
 
@@ -113,13 +113,13 @@ function UpcomingGameCard({ game }: { game: GamedayPreviewOtherGame }) {
 // Full-width strip below the other-games list - each pundit's running
 // correct/incorrect record for the season so far. Forward-only tally
 // computed at build time (see buildSeasonPickTally in src/build.js).
-function PickTallyCard({ tally }: { tally: PickTallyEntry[] }) {
+function PickTallyCard({ tally, weekNumber }: { tally: PickTallyEntry[]; weekNumber: number }) {
   return (
     <div className="mt-3 shrink-0 border border-border bg-black/60 p-4 shadow-lg shadow-black/50 backdrop-blur-xl">
       <p className="eyebrow mb-3 text-[10px] text-white/50">Season Pick Record · Game of the Week</p>
       <div className="grid grid-cols-4 gap-3">
         {tally.map((entry) => {
-          const photo = PUNDIT_PHOTOS[entry.personaId];
+          const photo = getPunditPhoto(entry.personaId, weekNumber);
           const firstName = entry.speaker.split(" ")[0];
           return (
             <div key={entry.personaId} className="flex flex-col items-center gap-1.5">
@@ -199,7 +199,7 @@ export default async function GamedayPreviewPage({ params }: { params: Promise<{
                       <p className="eyebrow mb-2 text-[10px] text-white/50">{segment.heading}</p>
                       <div className="space-y-3">
                         {segment.lines.map((line, i) => (
-                          <ScriptLine key={i} line={line} />
+                          <ScriptLine key={i} line={line} weekNumber={weekNumber} />
                         ))}
                       </div>
                     </div>
@@ -235,7 +235,7 @@ export default async function GamedayPreviewPage({ params }: { params: Promise<{
                 ) : (
                   <p className="mt-4 flex-1 text-white/70">No other ranked matchups left on the schedule.</p>
                 )}
-                {preview.pickTally.length > 0 && <PickTallyCard tally={preview.pickTally} />}
+                {preview.pickTally.length > 0 && <PickTallyCard tally={preview.pickTally} weekNumber={weekNumber} />}
               </div>
 
               {/* Left shadow so the Gameday Preview column reads as casting

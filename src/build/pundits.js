@@ -106,7 +106,7 @@ function ordinal(n) {
   return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
 }
 
-// ============================== Kirk Fowler ==============================
+// ============================== Rece Davis ==============================
 // The Authoritative Storyteller / The Analytical Authority - blends
 // cinematic, prime-time scene-setting with rigorous X's-and-O's breakdown.
 // Leads with the eye test (what the tape shows), not the stat sheet, though
@@ -115,7 +115,7 @@ function ordinal(n) {
 // with professional disappointment rather than anger. Willing to admit a
 // prior read was wrong and pivot to what actually changed on film.
 
-function buildKirkFowler(seedBase, teamName, game, prev) {
+function buildReceDavis(seedBase, teamName, game, prev) {
   if (!game) {
     return {
       teamTake: `The lights aren't on yet for ${teamName} this season - no tape, no verdict. Prime time will have to wait.`,
@@ -274,7 +274,7 @@ function buildKirkFowler(seedBase, teamName, game, prev) {
   return { teamTake, detailedSummary, grade, streak };
 }
 
-// =========================== Marcus "Big Mo" Odom ==========================
+// =========================== Marcus Spears ==========================
 // The Trench Warrior / The Barbershop Analyst - a former LSU/Saban
 // defensive end out of Baton Rouge who judges every game through the line
 // of scrimmage. Physicality over finesse, always. Big, booming, southern-
@@ -369,7 +369,7 @@ function buildBigMo(seedBase, teamName, game, playerSpotlight, alsoNotable, next
   return { teamTake: chosen.teamTake, detailedSummary, weeksHyped };
 }
 
-// ============================ Paul Rosenbaum ==============================
+// ============================ Paul Finebaum ==============================
 // The Elitist Gatekeeper / The Provocateur - "The Voice of the SEC." Judges
 // every result through a strict conference-supremacy lens: his own team's
 // SEC wins and the SEC's ranked teams generally get reverence (even through
@@ -378,7 +378,7 @@ function buildBigMo(seedBase, teamName, game, playerSpotlight, alsoNotable, next
 // discussing. Smug, rarely concedes a point, and holds a running grudge
 // against whichever program he's most recently called a fraud.
 
-function buildPaulRosenbaum(seedBase, teamName, team, game, top25, prev) {
+function buildPaulFinebaum(seedBase, teamName, team, game, top25, prev) {
   const isSEC = team.conference === 'SEC';
 
   if (!game) {
@@ -511,7 +511,7 @@ function buildPaulRosenbaum(seedBase, teamName, team, game, top25, prev) {
   return { teamTake: chosen.teamTake, detailedSummary, verdict: chosen.verdict, grudgeTeam };
 }
 
-// ============================== Jordan Blake ===============================
+// ============================== Desmond Howard ===============================
 // The Enthusiastic Homer / The Player's Voice - a former Heisman winner who
 // brings the perspective of an elite athlete. Fiercely loyal to Michigan
 // and the Big Ten (handled at the weekly-recap level, since our franchise
@@ -519,7 +519,7 @@ function buildPaulRosenbaum(seedBase, teamName, team, game, top25, prev) {
 // otherwise just loves a playmaker: skill players, speed, return men. Big,
 // booming laugh; loses good-naturedly and moves right on to the next thing.
 
-function buildJordanBlake(seedBase, teamName, game, playerSpotlight, alsoNotable, nextGame, recruiting, prev) {
+function buildDesmondHoward(seedBase, teamName, game, playerSpotlight, alsoNotable, nextGame, recruiting, prev) {
   if (!game) {
     return {
       teamTake: `Season hasn't even kicked off and I'm already looking for this team's next big-play guy (laughs). Somebody's about to have a moment.`,
@@ -602,24 +602,24 @@ function buildJordanBlake(seedBase, teamName, game, playerSpotlight, alsoNotable
 // The fixed 4-persona roster, duplicated here (rather than importing from
 // buildPunditTakes' per-persona builders) since this bye-week path is a
 // completely separate construction from the normal per-storyline one below -
-// it doesn't touch any of buildKirkFowler/buildBigMo/etc., so the normal
+// it doesn't touch any of buildReceDavis/buildBigMo/etc., so the normal
 // (non-bye) path is unaffected by this branch existing at all.
 const BYE_WEEK_PERSONAS = [
-  { id: 'analyst', name: 'Kirk Fowler', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
-  { id: 'trenches', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
-  { id: 'skeptic', name: 'Paul Rosenbaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
-  { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
+  { id: 'analyst', name: 'Rece Davis', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
+  { id: 'trenches', name: 'Marcus Spears', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
+  { id: 'skeptic', name: 'Paul Finebaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
+  { id: 'insider', name: 'Desmond Howard', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
 ];
 
 // On the user's own bye week there's no game of theirs to grade - each
 // persona instead comments through their own established lens (same data-
-// source-per-persona idea as buildKirkFowler/buildBigMo/buildPaulRosenbaum/
-// buildJordanBlake above, just applied to bye-week material): Kirk and
+// source-per-persona idea as buildReceDavis/buildBigMo/buildPaulFinebaum/
+// buildDesmondHoward above, just applied to bye-week material): Rece and
 // Marcus both read the notable result from around the country
 // (weeklyGames - see the weeklyGamesWeek comment in build.js for how that's
 // chosen on a bye), but through different lenses (overall efficiency vs.
 // the trenches); Paul reads the current Top 25 board itself (independent of
-// any single game, true to his conference-supremacy fixation); Jordan reads
+// any single game, true to his conference-supremacy fixation); Desmond reads
 // whichever of the two data sources actually has a playmaker-friendly angle
 // (a big scoring number, or a Big Ten team in the poll). This is what keeps
 // the four takes from reading as the same sentence four times, same as the
@@ -739,7 +739,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
 
   const takes = [];
 
-  // --- Kirk Fowler ---
+  // --- Rece Davis ---
   {
     const prev = findPrevious(previousPundits, 'analyst');
     const weekRecapOptions = noNCTitle
@@ -751,10 +751,10 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
       : ['No poll data to work with yet this week - too early to let rankings do the talking before the tape does.'];
     const weekRecap = pick(`${seedBase}-analyst-recap`, weekRecapOptions);
 
-    const result = buildKirkFowler(seedBase, teamName, game, prev);
+    const result = buildReceDavis(seedBase, teamName, game, prev);
     takes.push({
       id: 'analyst',
-      name: 'Kirk Fowler',
+      name: 'Rece Davis',
       role: 'The Eye Test',
       colors: { primary: '#2b6cb0', secondary: '#e8f1fb' },
       weekRecap,
@@ -766,7 +766,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
     });
   }
 
-  // --- Marcus "Big Mo" Odom ---
+  // --- Marcus Spears ---
   {
     const prev = findPrevious(previousPundits, 'trenches');
     const weekRecapOptions = [
@@ -779,7 +779,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
     const result = buildBigMo(seedBase, teamName, game, playerSpotlight, playerSpotlight.alsoNotable ?? [], nextGame, recruiting, prev);
     takes.push({
       id: 'trenches',
-      name: 'Marcus "Big Mo" Odom',
+      name: 'Marcus Spears',
       role: 'Grown Man Football',
       colors: { primary: '#c05621', secondary: '#fdf1e7' },
       weekRecap,
@@ -791,7 +791,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
     });
   }
 
-  // --- Paul Rosenbaum ---
+  // --- Paul Finebaum ---
   {
     const prev = findPrevious(previousPundits, 'skeptic');
     const fallerIsSEC = faller?.team.conference === 'SEC';
@@ -819,10 +819,10 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
         : [`It's early. Most of these rankings will look embarrassing by November, especially outside the SEC.`];
     const weekRecap = pick(`${seedBase}-skeptic-recap`, weekRecapOptions);
 
-    const result = buildPaulRosenbaum(seedBase, teamName, teamSpotlight.team, game, top25, prev);
+    const result = buildPaulFinebaum(seedBase, teamName, teamSpotlight.team, game, top25, prev);
     takes.push({
       id: 'skeptic',
-      name: 'Paul Rosenbaum',
+      name: 'Paul Finebaum',
       role: 'The Voice of the SEC',
       colors: { primary: '#742a2a', secondary: '#fbeaea' },
       weekRecap,
@@ -834,7 +834,7 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
     });
   }
 
-  // --- Jordan Blake ---
+  // --- Desmond Howard ---
   {
     const prev = findPrevious(previousPundits, 'insider');
     const michigan = top25.teams.find((t) => t.team.name.display === 'Michigan');
@@ -855,10 +855,10 @@ export function buildPunditTakes({ top25, teamSpotlight, playerSpotlight, recrui
           ];
     const weekRecap = pick(`${seedBase}-insider-recap`, weekRecapOptions);
 
-    const result = buildJordanBlake(seedBase, teamName, game, playerSpotlight, playerSpotlight.alsoNotable ?? [], nextGame, recruiting, prev);
+    const result = buildDesmondHoward(seedBase, teamName, game, playerSpotlight, playerSpotlight.alsoNotable ?? [], nextGame, recruiting, prev);
     takes.push({
       id: 'insider',
-      name: 'Jordan Blake',
+      name: 'Desmond Howard',
       role: 'Speed & Swagger',
       colors: { primary: '#2f855a', secondary: '#e9f7ef' },
       weekRecap,
@@ -887,10 +887,10 @@ import { generateJSON } from './llm/index.js';
 import { assembleNarrativePrompt } from './llm/promptAssembly.js';
 
 const PUNDITS_LLM_PERSONAS = [
-  { id: 'analyst', name: 'Kirk Fowler', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
-  { id: 'trenches', name: 'Marcus "Big Mo" Odom', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
-  { id: 'skeptic', name: 'Paul Rosenbaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
-  { id: 'insider', name: 'Jordan Blake', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
+  { id: 'analyst', name: 'Rece Davis', role: 'The Eye Test', colors: { primary: '#2b6cb0', secondary: '#e8f1fb' } },
+  { id: 'trenches', name: 'Marcus Spears', role: 'Grown Man Football', colors: { primary: '#c05621', secondary: '#fdf1e7' } },
+  { id: 'skeptic', name: 'Paul Finebaum', role: 'The Voice of the SEC', colors: { primary: '#742a2a', secondary: '#fbeaea' } },
+  { id: 'insider', name: 'Desmond Howard', role: 'Speed & Swagger', colors: { primary: '#2f855a', secondary: '#e9f7ef' } },
 ];
 
 const PUNDITS_RESPONSE_SCHEMA = {
@@ -916,20 +916,29 @@ const PUNDITS_RESPONSE_SCHEMA = {
 
 export async function generatePunditTakesLLM({ sources, dataContext }, previousPundits) {
   const artifactInstructions = [
-    'You are writing the "Pundits Desk" - four short weekly takes, one per persona, about this week\'s spotlighted game and program storylines.',
-    'For EVERY positive claim any persona makes, pair it with a real underlying negative metric from the data (the counter-narrative filter from the storytelling instructions) - do not write pure hype with nothing to weigh against it.',
+    'You are writing the "Pundits Desk" - four short weekly takes, one per persona, reacting to the spotlighted team\'s place in the sport, not filing a box-score recap.',
+    'THEMATIC CENTER OF GRAVITY: this is national-scale program talk, not a stat sheet. Box-score numbers are supporting evidence, never the point of the take - the point is always one of these bigger questions:',
+    '  - Contender or pretender? Where does this team actually sit nationally/in-conference right now - are they a real threat at the level their record/ranking suggests, or is there a gap between the perception and the substance?',
+    '  - Was there something special (or alarming) about this specific game - a signature win, a bad loss, a performance that changes how the team should be talked about?',
+    '  - Are they consistent, or wildly variable week to week? Is this a program building real momentum/an identity, or one that flashes and disappears?',
+    '  - How do they compare to the rest of the landscape this week - ranked rivals, conference peers, teams they\'ll be measured against (draw on top25, otherNotableResultsThisWeek, poll movement, prestige, ratings)?',
+    '  - Is there a real transfer-portal or roster-continuity storyline worth raising? Only if the data actually supports one (e.g. a notable name in recruiting.commits, a portal note in the context data) - if there\'s no such signal this week, do not invent one; use a different angle from this list instead.',
+    'Box-score numbers (yardage, completion rate, red-zone conversion, etc.) may appear as a supporting detail inside a take, but a take should never be structured as "here is a stat, here is what it means" - it should be structured as "here is my read on this program, and here is the evidence for it."',
+    'For EVERY positive claim any persona makes, pair it with a real underlying complication from the data (the counter-narrative filter from the storytelling instructions) - do not write pure hype with nothing to weigh against it. The complication can be a stat, but it can just as easily be schedule strength, an ugly quarter, a shaky performance against a bad team, or where they\'d actually rank against the teams they\'re being compared to.',
+    'CROSS-PERSONA VARIETY IS REQUIRED, ENFORCE IT MECHANICALLY: each of the four personas must anchor their teamTake on a DIFFERENT one of the big questions above (or a genuinely different specific angle within the same question) - no two personas should be answering the same question this week. Before finalizing, check what question each teamTake is actually answering; if two overlap, rewrite one. The same rule applies one level down: no single stat (red-zone efficiency especially) may be the primary evidence for more than one persona\'s teamTake.',
+    'SENTENCE-SHAPE VARIETY IS REQUIRED, NOT JUST CONTENT VARIETY, ENFORCED AT THE GRAMMAR LEVEL: check the literal first word of every one of the four teamTake strings before finalizing - NONE of them may end in "-ing" (Evaluating, Examining, Assessing, Opening, Surviving, Putting, Facing, or any other "-ing" word - this has been tried repeatedly and keeps failing because a new "-ing" word gets swapped in for a banned one, so the rule is: no "-ing" opener at all, not a shrinking blocklist). Instead use a different one of these opener CATEGORIES per persona and per week - a number/the score first, the opponent\'s name first, a blunt verdict with no setup, a player\'s name first, a direct question - and write fresh wording for whichever category you pick each time; these are categories to invent language for, not phrases to reuse. In particular, the phrase "the real story was" is now banned outright (it was tried as an example once and got adopted as a template) - if that phrase, or any other specific wording that has appeared in a previous week\'s take for this team, shows up again, that\'s the same failure mode and needs to be rewritten. The construction "[Team] through the [lens/framework] of national contender standards/status reveals..." stays banned outright too, in any tense or word order. Before finalizing, also compare each persona\'s teamTake this week against their own take from last week (shown below, when available) - if the opening words or overall sentence shape are the same pattern with only the specifics swapped, rewrite it.',
     'Each persona writes independently in their own established voice:',
-    '- weekRecap: 1-2 sentences, their broader hot take on the sport/rankings this week (not necessarily about the spotlighted team specifically).',
-    '- teamTake: their specific take on the spotlighted team this week, grounded in the real data provided.',
+    '- weekRecap: 1-2 sentences, their broader hot take on the sport/rankings this week (not necessarily about the spotlighted team specifically) - this is where national-landscape color belongs even more than in teamTake.',
+    '- teamTake: their specific read on the spotlighted team this week, built around ONE of the big questions above, grounded in whatever real data supports it (stats, poll standing, streak, opponent quality - not necessarily a box-score number).',
     '- verdict: a short punchy 3-8 word tagline capturing their take.',
-    '- detailedSummary: 2-4 short paragraphs expanding on teamTake with specific grounded stats (at least 2 real data points per the storytelling instructions\' statistical-grounding rule).',
+    '- detailedSummary: 2-4 short paragraphs expanding on teamTake - still real-data-grounded (per the storytelling instructions\' statistical-grounding rule), but in service of the program-level argument, not a rehash of the box score for its own sake.',
     dataContext.isByeWeek
       ? 'This is a BYE WEEK for the spotlighted team - dataContext.game is null and MUST stay that way in every persona\'s take. Do not describe them playing, winning, or losing. Instead, each persona should comment through their own established lens on something else real in the data - otherNotableResultsThisWeek (a specific other game), top25 (the poll board itself - a natural angle for Paul\'s conference-supremacy voice), or nextGame (their real upcoming opponent, for a forward-looking angle). Critically, the four takes must be genuinely different from each other - different angle, different data point, different phrasing - not four restatements of "we\'re on a bye."'
       : null,
     previousPundits
       ? `Last week, each persona said (for continuity - reference/build on this where natural, e.g. "last week I said X, this week..."): ${JSON.stringify(
           previousPundits.takes.map((t) => ({ personaId: t.id, verdict: t.verdict, teamTake: t.teamTake }))
-        )}`
+        )}. WEEK-TO-WEEK VARIETY, ENFORCE IT MECHANICALLY: before writing each persona's teamTake this week, check which big question and which stat that same persona anchored on last week (shown above) and pick a DIFFERENT one this week, unless the data genuinely demands revisiting the same story (e.g. a real ongoing trend worth tracking). Don't let any one persona become "the red-zone guy" or always the "are they a contender" guy every single week - their identity should come from their voice and lens, not from a recurring go-to question or number.`
       : 'This is the first week of coverage - no prior takes exist to reference.',
   ]
     .filter(Boolean)
