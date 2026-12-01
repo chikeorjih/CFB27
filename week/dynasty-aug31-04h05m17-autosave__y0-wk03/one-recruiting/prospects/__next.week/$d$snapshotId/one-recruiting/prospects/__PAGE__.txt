@@ -1,0 +1,6 @@
+1:"$Sreact.fragment"
+2:I[22344,["/CFB27/_next/static/chunks/3-pfde1wlq_ur.js","/CFB27/_next/static/chunks/362r4kts3j1rr.js","/CFB27/_next/static/chunks/1hzww1e4udtnu.js","/CFB27/_next/static/chunks/3w1xvqjr3u3d0.js","/CFB27/_next/static/chunks/0bfch0lb11jd_.js","/CFB27/_next/static/chunks/2jv975mif2at8.js"],"ProspectsBoard"]
+3:I[51858,["/CFB27/_next/static/chunks/3-pfde1wlq_ur.js","/CFB27/_next/static/chunks/362r4kts3j1rr.js"],"OutletBoundary"]
+4:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":[["$","$L2",null,{"dynastyId":"dynasty-aug31-04h05m17-autosave","initialProspects":[]}],[["$","script","script-0",{"src":"/CFB27/_next/static/chunks/2jv975mif2at8.js","async":true}]],["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"IuYFZDUoy3o8h176_gxTV"}
+5:null

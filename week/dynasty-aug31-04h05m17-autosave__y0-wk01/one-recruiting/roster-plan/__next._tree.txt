@@ -1,0 +1,7 @@
+:HL["/CFB27/_next/static/chunks/0f40v_uv5f58r.css","style"]
+:HL["/CFB27/_next/static/media/303804218d80822e-s.p.3lj349bs9hfu1.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/CFB27/_next/static/media/612838607db3d51d-s.p.2-6hkzwn24m5-.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/CFB27/_next/static/media/855bfadd61d35c29.p.1qqbt6sur5-01.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/CFB27/_next/static/media/cf514f5d0007dafa-s.p.1wc2mf9hp9pav.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/CFB27/_next/static/media/d9b5d46d9a89ffe6-s.p.0xxdg0o7uh536.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+0:{"tree":{"name":"","param":null,"prefetchHints":16,"slots":{"children":{"name":"week","param":null,"prefetchHints":0,"slots":{"children":{"name":"snapshotId","param":{"type":"d","key":"dynasty-aug31-04h05m17-autosave__y0-wk01","siblings":null},"prefetchHints":0,"slots":{"children":{"name":"one-recruiting","param":null,"prefetchHints":0,"slots":{"children":{"name":"roster-plan","param":null,"prefetchHints":0,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":0,"slots":null}}}}}}}}}}},"staleTime":300,"buildId":"IuYFZDUoy3o8h176_gxTV"}

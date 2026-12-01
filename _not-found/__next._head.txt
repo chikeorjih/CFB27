@@ -1,0 +1,6 @@
+1:"$Sreact.fragment"
+2:I[51858,["/CFB27/_next/static/chunks/3-pfde1wlq_ur.js","/CFB27/_next/static/chunks/362r4kts3j1rr.js"],"ViewportBoundary"]
+3:I[51858,["/CFB27/_next/static/chunks/3-pfde1wlq_ur.js","/CFB27/_next/static/chunks/362r4kts3j1rr.js"],"MetadataBoundary"]
+4:"$Sreact.suspense"
+5:I[49310,["/CFB27/_next/static/chunks/3-pfde1wlq_ur.js","/CFB27/_next/static/chunks/362r4kts3j1rr.js"],"IconMark"]
+0:{"rsc":["$","$1","h",{"children":[["$","meta",null,{"name":"robots","content":"noindex"}],["$","$L2",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","div",null,{"hidden":true,"children":["$","$L3",null,{"children":["$","$4",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"The Weekly Snap"}],["$","meta","1",{"name":"description","content":"Your dynasty, covered like a real beat."}],["$","link","2",{"rel":"icon","href":"/CFB27/favicon.ico?favicon.2vob68tjqpejf.ico","sizes":"256x256","type":"image/x-icon"}],["$","$L5","3",{}]]}]}]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"IuYFZDUoy3o8h176_gxTV"}

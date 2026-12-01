@@ -1,0 +1,6 @@
+1:"$Sreact.fragment"
+3:I[51858,["/CFB27/_next/static/chunks/3-pfde1wlq_ur.js","/CFB27/_next/static/chunks/362r4kts3j1rr.js"],"OutletBoundary"]
+4:"$Sreact.suspense"
+0:{"rsc":["$","$1","c",{"children":["$L2",null,["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":false,"staleTime":300,"varyParams":null,"buildId":"IuYFZDUoy3o8h176_gxTV"}
+5:null
+2:E{"digest":"NEXT_REDIRECT;replace;/week/dynasty-aug31-04h05m17-autosave__y0-wk05/one-recruiting/board;307;"}
