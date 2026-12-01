@@ -1,3 +1,4 @@
+import { asset } from "@/lib/demo";
 import type { TeamColors } from "@/lib/types";
 import { getEspnLogo } from "@/lib/espnLogo";
 
@@ -59,7 +60,7 @@ export function TeamBadge({
   // plain-initials badge below.
   if (/^fcs/i.test(display) || /^fcs/i.test(short)) {
     // eslint-disable-next-line @next/next/no-img-element -- matches the plain-<img> style used below for the same size/loading behavior
-    return <img src="/img/fcs.png" alt="FCS logo" width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px, ...glowStyle }} loading="lazy" />;
+    return <img src={asset("/img/fcs.png")} alt="FCS logo" width={px} height={px} className="shrink-0 object-contain" style={{ width: px, height: px, ...glowStyle }} loading="lazy" />;
   }
 
   // Hotlinked straight from ESPN's own CDN - never downloaded or stored by

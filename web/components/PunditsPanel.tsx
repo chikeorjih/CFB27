@@ -1,5 +1,6 @@
 "use client";
 
+import { asset } from "@/lib/demo";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -317,7 +318,7 @@ export function PunditsPanel({
       <div className="relative flex-1">
         <div
           className="pointer-events-none absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: "url('/img/set.jpg')" }}
+          style={{ backgroundImage: `url('${asset("/img/set.jpg")}')` }}
         />
         <div className="pointer-events-none absolute inset-0 bg-black/60" />
 

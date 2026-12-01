@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Big_Shoulders, Open_Sans, Barlow_Condensed } from "next/font/google";
 import "./globals.css";
+import { IS_DEMO } from "@/lib/demo";
 
 // Stand-in for "Field Gothic No85" (a commercial typeface, not available on
 // Google Fonts / not present in this project) - Big Shoulders is the closest
@@ -39,7 +40,14 @@ export default function RootLayout({
       lang="en"
       className={`${headlineFont.variable} ${openSans.variable} ${barlow.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {IS_DEMO && (
+          <div className="border-b border-border bg-surface px-6 py-1.5 text-center font-stat text-[11px] text-muted">
+            Demo: a read-only snapshot of one dynasty. Personas are fictional. Unofficial fan project, not affiliated with EA Sports or ESPN.
+          </div>
+        )}
+        {children}
+      </body>
     </html>
   );
 }

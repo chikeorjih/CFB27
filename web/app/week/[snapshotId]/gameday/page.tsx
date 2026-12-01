@@ -1,3 +1,4 @@
+import { asset } from "@/lib/demo";
 import Image from "next/image";
 import { getManifest, getPlayoffBracket, getRecapShow, getSeasonContext } from "@/lib/data";
 import { getStudioImage } from "@/lib/studioImage";
@@ -177,7 +178,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
                 <div className="relative z-10 mt-auto h-[40%] overflow-hidden border-t border-white/10">
                   <div
                     className="pointer-events-none absolute inset-0 bg-cover bg-center"
-                    style={{ backgroundImage: "url('/img/chatbkg.png')" }}
+                    style={{ backgroundImage: `url('${asset("/img/chatbkg.png")}')` }}
                   />
                   <div className="pointer-events-none absolute inset-0 bg-black/50" />
 
@@ -276,7 +277,7 @@ export default async function GamedayPage({ params }: { params: Promise<{ snapsh
               <div className="relative flex h-[46rem] flex-col overflow-hidden">
                 <div
                   className="pointer-events-none absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: "url('/img/set.jpg')" }}
+                  style={{ backgroundImage: `url('${asset("/img/set.jpg")}')` }}
                 />
                 <div className="pointer-events-none absolute inset-0 bg-black/30" />
 

@@ -1,3 +1,4 @@
+import { asset } from "@/lib/demo";
 import type { TeamSpotlightData, TeamSummary } from "@/lib/types";
 import { formatPct, formatPossession, formatRecord, generateHeadline } from "@/lib/format";
 import { TeamBadge } from "./TeamBadge";
@@ -23,7 +24,7 @@ function BannerHalf({ side, gradientAngle }: { side: BannerSide; gradientAngle: 
           to still read as darkening/texturing the panel underneath. */}
       <div
         className="absolute inset-0 opacity-60"
-        style={{ backgroundImage: "url('/img/bkg.png')", backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }}
+        style={{ backgroundImage: `url('${asset("/img/bkg.png")}')`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" }}
       />
     </div>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Manifest } from "@/lib/types";
+import { IS_DEMO } from "@/lib/demo";
 
 // Renders as several separate flex items - the scrollable week strip, the
 // season dropdown, the dynasty dropdown, and a "Manage" link - rather than
@@ -111,12 +112,14 @@ export function WeekSelector({
         ))}
       </select>
 
+      {!IS_DEMO && (
       <Link
         href="/dynasties"
         className="shrink-0 border border-border px-2 py-1 font-stat text-xs font-semibold text-muted transition-colors hover:border-foreground/40 hover:text-foreground"
       >
         Manage
       </Link>
+      )}
     </>
   );
 }

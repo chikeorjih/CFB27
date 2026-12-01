@@ -7,6 +7,7 @@ import { STAGE_LABEL, STAGE_ACCENT, STAGE_ORDER } from "@/lib/recruitingStages";
 import { IntelMeter } from "./IntelMeter";
 import { DealbreakerNote } from "./DealbreakerNote";
 import { GemIcon } from "./GemIcon";
+import { IS_DEMO } from "@/lib/demo";
 
 const CLASS_LABEL: Record<string, string> = {
   HighSchool: "HS",
@@ -190,6 +191,8 @@ export function ProspectsBoard({ dynastyId, initialProspects }: { dynastyId: str
 
   async function toggleFocus(recruitId: number) {
     setProspects((prev) => prev.map((p) => (p.recruitId === recruitId ? { ...p, isFocused: !p.isFocused } : p)));
+    // Static demo: no server to persist to, so focus marks are session-only.
+    if (IS_DEMO) return;
     setPending(recruitId);
     try {
       await fetch("/api/prospects/focus", {

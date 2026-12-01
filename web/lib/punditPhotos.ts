@@ -1,3 +1,5 @@
+import { IS_DEMO } from "./demo";
+
 // Photo pools for the four fixed personas, keyed by their persona id
 // (PunditTake.id / RecapShowLine.personaId - same id space in both). More
 // than one photo per persona rotates weekly (see getPunditPhoto) rather
@@ -15,6 +17,9 @@ const PUNDIT_PHOTOS: Record<string, string[]> = {
 // renders the same photo (stable across re-renders/reloads) but consecutive
 // weeks don't repeat the same shot back to back when more than one exists.
 export function getPunditPhoto(personaId: string, weekNumber: number): string | null {
+  // The public demo build renders fictional personas, so no headshots -
+  // every caller already falls back to an initials badge on null.
+  if (IS_DEMO) return null;
   const pool = PUNDIT_PHOTOS[personaId];
   if (!pool || pool.length === 0) return null;
   const index = (((weekNumber - 1) % pool.length) + pool.length) % pool.length;

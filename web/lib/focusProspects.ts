@@ -9,7 +9,7 @@ import path from 'node:path';
 // rebuild. Scoped per dynasty, not per week, since a recruit's row id is
 // stable within a dynasty's current season but the app captures a new
 // weekly snapshot folder every time.
-const STATE_DIR = path.join(process.cwd(), '..', 'data', 'site', 'state');
+const STATE_DIR = path.join(process.env.CFB27_SITE_DATA_DIR ?? path.join(process.cwd(), '..', 'data', 'site'), 'state');
 
 function focusFilePath(dynastyId: string): string {
   return path.join(STATE_DIR, `${dynastyId}-focus-prospects.json`);

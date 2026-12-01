@@ -1,3 +1,4 @@
+import { asset } from "@/lib/demo";
 import Image from "next/image";
 import Link from "next/link";
 import type { Manifest } from "@/lib/types";
@@ -21,7 +22,7 @@ export function SiteHeader({
           {/* brightness-0 + invert forces this to pure white regardless of
               the source SVG's own fill colors, same trick used for other
               hotlinked/third-party logo assets in this app. */}
-          <Image src="/img/EA_Sports_monochrome_logo.svg" alt="EA Sports" width={28} height={28} className="shrink-0 brightness-0 invert" />
+          <Image src={asset("/img/EA_Sports_monochrome_logo.svg")} alt="EA Sports" width={28} height={28} className="shrink-0 brightness-0 invert" />
           <h1 className="font-headline text-lg font-bold italic sm:text-xl">The Weekly Snap</h1>
         </Link>
         <WeekSelector

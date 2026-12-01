@@ -1,3 +1,4 @@
+import { IS_DEMO, asset } from "@/lib/demo";
 import Image from "next/image";
 
 // Picks readable text over an arbitrary team-color badge background - same
@@ -41,7 +42,7 @@ export function HeroImage({
           and a plain center crop in this short, wide frame was cutting them
           off. */}
       <Image
-        src={`/img/hero/${snapshotId}`}
+        src={IS_DEMO ? asset(`/img/hero/${snapshotId}.jpg`) : `/img/hero/${snapshotId}`}
         alt={`${playerName} in action`}
         fill
         priority

@@ -20,8 +20,8 @@
     "dynasty",
     "madden-franchise"
   ],
-  "author": "",
-  "license": "ISC",
+  "author": "Chike Orjih",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "@google/genai": "^2.12.0",
     "chokidar": "^5.0.0",

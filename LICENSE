@@ -1,0 +1,54 @@
+Copyright (c) 2026 Chike Orjih. All rights reserved.
+
+PROPRIETARY LICENSE
+
+This repository and all of its contents, including but not limited to source
+code, scripts, documentation, designs, screenshots and generated content (the
+"Software"), are the exclusive property of the copyright holder.
+
+The Software is made publicly visible for viewing and evaluation purposes
+only. No license or right is granted to any person, by implication, estoppel
+or otherwise, except as expressly stated below.
+
+1. PERMITTED USE. You may view the Software and the hosted demo through the
+   platforms on which the copyright holder has published them. To the extent
+   required by the terms of service of the hosting platform (for example,
+   GitHub), you may fork the repository on that platform solely for viewing.
+
+2. RESTRICTIONS. Without the prior written permission of the copyright
+   holder, you may not, in whole or in part:
+   a. copy, reproduce, or download the Software for any purpose other than
+      viewing as permitted above;
+   b. modify, adapt, translate, or create derivative works of the Software;
+   c. distribute, publish, sublicense, sell, lease, rent, or otherwise make
+      the Software available to any third party;
+   d. use the Software, or any part of it, in any other project, product, or
+      service, whether commercial or non-commercial;
+   e. use the Software, or any part of it, to train, fine-tune, or evaluate
+      machine learning or artificial intelligence models;
+   f. remove or alter any copyright, trademark, or proprietary notices.
+
+3. NO TRANSFER. Viewing or forking the Software does not transfer any
+   ownership or intellectual property rights. All rights not expressly
+   granted are reserved by the copyright holder.
+
+4. THIRD-PARTY MATERIAL. Third-party libraries included as dependencies are
+   governed by their own licenses. Team names, logos, and other marks
+   referenced or displayed by the Software belong to their respective owners
+   and are not licensed under this document. This is an unofficial fan
+   project, not affiliated with or endorsed by Electronic Arts, EA Sports,
+   ESPN, the NCAA, or any school or conference.
+
+5. TERMINATION. Any use of the Software in violation of this license
+   automatically terminates any permission granted herein.
+
+6. NO WARRANTY. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+   NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR
+   OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+   ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+   OTHER DEALINGS IN THE SOFTWARE.
+
+For permission requests, contact the copyright holder through GitHub:
+https://github.com/chikeorjih

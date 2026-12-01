@@ -2,6 +2,14 @@ import { notFound } from "next/navigation";
 import { getManifest } from "@/lib/data";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SectionTabs } from "@/components/SectionTabs";
+import { IS_DEMO } from "@/lib/demo";
+
+// Static demo export only (output: "export" requires every dynamic segment to
+// be enumerated up front). Left undefined for the normal app so weeks are
+// still read live off disk on each request.
+export const generateStaticParams = IS_DEMO
+  ? async () => (await getManifest()).availableSnapshots.map((w) => ({ snapshotId: w.snapshotId }))
+  : undefined;
 
 // Shared shell for every page scoped to one week's snapshot (Recap,
 // Gameday, ...) - the header (with the week selector next to the logo) and

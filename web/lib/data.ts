@@ -7,7 +7,9 @@ import type { GamedayPreviewData, HeroImageMeta, Manifest, NationalStoriesData, 
 // root to refresh, then reload the page (no server restart needed). Every
 // parsed week gets its own folder under weeks/<snapshotId>/, so past weeks
 // stay browsable instead of being overwritten by the latest one.
-const SITE_DATA_DIR = path.join(process.cwd(), '..', 'data', 'site');
+// CFB27_SITE_DATA_DIR lets the static demo build (scripts/build-demo.mjs)
+// point at a trimmed, staged copy instead.
+const SITE_DATA_DIR = process.env.CFB27_SITE_DATA_DIR ?? path.join(process.cwd(), '..', 'data', 'site');
 
 async function loadJson<T>(...segments: string[]): Promise<T> {
   const raw = await readFile(path.join(SITE_DATA_DIR, ...segments.slice(0, -1), `${segments.at(-1)}.json`), 'utf8');

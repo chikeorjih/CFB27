@@ -1,3 +1,4 @@
+import { asset } from "@/lib/demo";
 // Reserves the "One" page's hero image slot before real team-specific art
 // exists for it (unlike Gameday's studio photos or Gameday Preview's
 // outdoor set photos, which already rotate through real assets - see
@@ -9,7 +10,7 @@ export function HeroImagePlaceholder() {
     <div className="relative flex h-56 w-full items-center justify-center overflow-hidden border border-border bg-surface sm:h-72">
       <div
         className="pointer-events-none absolute inset-0 opacity-30"
-        style={{ backgroundImage: "url('/img/bkg.png')", backgroundSize: "cover", backgroundPosition: "center" }}
+        style={{ backgroundImage: `url('${asset("/img/bkg.png")}')`, backgroundSize: "cover", backgroundPosition: "center" }}
       />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/60" />
       <div className="relative flex flex-col items-center gap-2 text-center">

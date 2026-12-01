@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getManifest } from "@/lib/data";
 import { DynastyManager } from "@/components/DynastyManager";
+import { IS_DEMO } from "@/lib/demo";
 
 export default async function DynastiesPage() {
   const manifest = await getManifest();
@@ -25,7 +26,13 @@ export default async function DynastiesPage() {
           the live save file. Dynasties with no captured weeks yet need <code className="font-stat text-xs">npm run snapshot</code> or{" "}
           <code className="font-stat text-xs">npm run watch</code> run against them first.
         </p>
-        <DynastyManager />
+        {IS_DEMO ? (
+          <p className="border border-border bg-surface p-4 text-sm text-muted">
+            Save-file management runs against your local EA saves folder, so it is disabled in this static demo.
+          </p>
+        ) : (
+          <DynastyManager />
+        )}
       </main>
     </div>
   );
