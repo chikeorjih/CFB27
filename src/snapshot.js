@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { openFranchise, readAll, createTableCache, resolveRef, formatSnapshotId } from './lib/franchise.js';
+import { openFranchise, readAll, createTableCache, resolveRef, resolveRefArray, formatSnapshotId } from './lib/franchise.js';
 import { dynastyIdForFile } from './lib/paths.js';
 
 // Extracts one week's worth of data from a CFB27 dynasty save, scoped
@@ -21,6 +21,13 @@ const STAT_TABLES = ['GameOffensiveStats', 'GameDefensiveStats', 'GameOLineStats
 
 const TEAM_FIELDS = [
   'DisplayName', 'ShortName', 'LongName', 'NickName', 'NickNameAlt', 'TEAM_PREFIX_NAME',
+  // Team.TeamIndex is a SEPARATE stable team-id field from this record's own
+  // row number (Team.index, used everywhere else in this app as "teamId")
+  // - confirmed against a real save: Missouri's index is 72 but its
+  // TeamIndex is 54. ProspectTargetSchool.TeamId (OnE Recruiting battle
+  // tracker) refers to THIS field, not Team.index - see
+  // src/build/recruiting/board.js for the lookup this feeds.
+  'TeamIndex',
   'CFPPoll_CurrentRank', 'CFPPoll_LastWeeksRank', 'CFPPoll_CurrentPoints',
   'CoachesPoll_CurrentRank', 'CoachesPoll_LastWeeksRank', 'CoachesPoll_CurrentPoints', 'CoachesPoll_FirstPlaceVotes',
   'MediaPoll_CurrentRank', 'MediaPoll_LastWeeksRank', 'MediaPoll_CurrentPoints', 'MediaPoll_FirstPlaceVotes',
@@ -30,6 +37,18 @@ const TEAM_FIELDS = [
   'TEAM_BACKGROUNDCOLORR', 'TEAM_BACKGROUNDCOLORG', 'TEAM_BACKGROUNDCOLORB',
   'TEAM_BACKGROUNDCOLORR2', 'TEAM_BACKGROUNDCOLORG2', 'TEAM_BACKGROUNDCOLORB2',
   'TopClassRank', 'TopClassConferenceRank', 'CommittedPlayers', 'UserCharacter', 'Roster',
+  // Program Points (OnE Recruiting Budget feature) - the user's own
+  // program-management currency/budget, fully visible to them in-game.
+  'ProgramPointBudget', 'RemainingProgramPoints', 'RolloverProgramPoints',
+  'RecruitProgramPointsSpent', 'FacilitiesProgramPointsSpent', 'StaffProgramPointsSpent', 'NILProgramPointsSpent',
+  // Program "grade" fields - map fairly directly onto a couple of the real
+  // RecruitingDealbreaker enum values (BrandExposure, ConferencePrestige),
+  // used to grade whether the program can satisfy those specific
+  // dealbreakers. The other dealbreaker values (PlayingTime, CoachPrestige,
+  // PlayingStyle, ProPotential, ProximityToHome) don't have an equally
+  // direct, confirmed team-level field yet - deliberately not fabricating a
+  // grade for those; they're surfaced as informational-only for now.
+  'ProgramPointsBrandExposureGrade', 'ProgramPointsConferencePrestigeGrade',
   // Narrative-context additions (storytelling instructions doc) - scheme
   // identity and "hostile environment" signal, both real per-team columns,
   // no extra resolution cost since Team is already read league-wide.
@@ -38,6 +57,9 @@ const TEAM_FIELDS = [
   // coachTenure() resolution below for why this is used instead of joining
   // Coach.TeamIndex.
   'HeadCoach',
+  // OnE Recruiting Prospects - the user's own program's recruiting-pipeline
+  // standing (real, per-team array - see resolveSchoolPipeline below).
+  'SchoolPipelineInfluenceList',
 ];
 
 const COACH_FIELDS = [
@@ -86,6 +108,44 @@ const PLAYER_FIELDS = [
   // needing the literal depth chart ordering.)
   'RedshirtStatus', 'PLYR_ISCAPTAIN', 'InjuryRating', 'ToughnessRating', 'WasPreviouslyInjured',
   'AbsoluteTransferChance', 'AbsoluteGoProChance', 'HomePipeline',
+  // Recruiting-board signals (OnE Recruiting feature) - both real, populated
+  // "what this recruit wants" fields the game already shows in its own
+  // recruiting hub, not hidden grades. Deliberately NOT adding
+  // OverallRating/TraitDevelopment/QualityModifier to any recruit-facing
+  // field list - see the fog-of-war note on resolveRecruitingBoard() below
+  // for why the safety boundary here is enforced on output, not input.
+  'RecruitingDealbreaker', 'IdealRecruitingPitch',
+];
+
+// Recruit fields for the OnE Recruiting board. QualityModifier (real values:
+// NORMAL/GEM/BUST) was previously excluded here as unconfirmed-visible
+// bust-risk metadata - the user confirmed the real reveal condition is
+// "100% scouted" (all 14 intel bits unlocked), which this app can check
+// without decoding which bit maps to which attribute (same coarse-popcount
+// approach IntelMeter already uses). Captured here but MUST stay gated by
+// isFullyScouted() at the build layer (board.js/prospects.js) before ever
+// reaching a written JSON file - never write the raw value unconditionally.
+// CommitScore remains excluded (undocumented composite score, no confirmed
+// reveal condition given for it).
+const RECRUIT_FIELDS = [
+  'Player', 'RecruitStage', 'Class', 'NationalRank', 'PositionRank', 'StateRank',
+  'TotalScholarshipOffers', 'TopSchoolsList', 'QualityModifier',
+];
+
+const PROSPECT_TARGET_SCHOOL_FIELDS = ['TeamId', 'TeamInfluence'];
+
+const SCHOOL_PIPELINE_FIELDS = ['Pipeline', 'InfluenceLevel', 'InfluenceValue'];
+
+// UserRecruitTarget - the human-controlled team's own recruiting board.
+// Every field here is something the game's own recruiting hub already shows
+// the user about their own board (hours spent, offers made, action
+// checklist) - none of it is hidden opponent/prospect information.
+const USER_RECRUIT_TARGET_FIELDS = [
+  'Recruit', 'ProspectHoursSpentCurrent', 'ProspectInfluenceDelta',
+  'ProspectInfluenceTotal', 'ProspectInfluenceTotalLastWeek', 'NILExpectation', 'OriginalNILExpectation',
+  'CurrentNILOffer', 'ScholarshipStatus', 'CurrentScholarshipBonus', 'IsFavorite',
+  'ContactFriendsAndFamily', 'ContactHighSchoolCoaches', 'SearchSocialMedia', 'VisitRecruitsSchool', 'SendTheHouse',
+  'CommittedWeekNumber', 'SwayPitch', 'UnlockedIntelBitfield',
 ];
 
 // EA's internal scheme codes aren't display-ready - map the ones actually
@@ -177,39 +237,221 @@ async function buildRosterGameLogs(franchise, tableCache, roster) {
 // Team.CommittedPlayers looked like the obvious source for this but is
 // empty all season in practice - it only gets populated once a recruit is
 // formally signed (converted to a real roster-eligible Player row), not at
-// verbal commitment. Real in-season commitments instead live in the
-// RecruitingBoard -> Recruit chain: RecruitingBoard[teamIndex].Recruits is
-// a per-team array of Recruit refs (same team-index-as-row-number
-// convention as CommittedPlayers/Roster), each Recruit has a RecruitStage
-// ('HardCommitted'/'SoftCommitted' for real commits, 'Top10'/'Top5'/'Top3'/
-// 'Battle' for uncommitted recruits still deciding) and a Player ref for
-// the prospect's own details. Confirmed against a real save with 11 true
-// commits sitting here while CommittedPlayers was all-null.
+// verbal commitment.
+//
+// Two earlier approaches were tried and both turned out wrong, in different
+// ways, when checked against a real save:
+// 1. RecruitingBoard[team].RecruitsRef -> Recruit directly (treating the
+//    ref's raw rowNumber as a Recruit index). Those refs actually point at
+//    RecruitTarget rows (a different table, tableId 4302 vs Recruit's
+//    4281), so this silently matched the wrong recruit by row-number
+//    coincidence - e.g. RecruitTarget row 1742 read as Recruit row 1742
+//    ("Top3", uncommitted) when it should have followed RecruitTarget
+//    row 1742's own Recruit field to the real match, Recruit row 9
+//    ("HardCommitted").
+// 2. RecruitingBoard[team].RecruitsRef -> RecruitTarget -> (its real
+//    Recruit field) -> Recruit, joined correctly this time. This produced a
+//    real, correctly-joined commit list - but a DIFFERENT list than
+//    UserRecruitTarget's (the human team's own board, used everywhere else
+//    in OnE Recruiting) shows as committed for the same team in the same
+//    week. RecruitingBoard.RecruitsRef is the same generic per-team
+//    tracking mechanism every AI school also has one of; for the human
+//    team specifically its membership does not match UserRecruitTarget's
+//    (confirmed: real, different names in each, not a subset either way).
+//
+// Rather than trust either raw table read as "the" commit list, this now
+// derives commits from resolveRecruitingBoard()'s already-built targets
+// (below) - the same UserRecruitTarget-sourced data every other OnE
+// Recruiting feature (including the Board tab) already treats as
+// authoritative for this team's own board. This guarantees the OnE News
+// commit list and the Board tab's Committed Players section can never
+// disagree, by construction, not by hoping two different real tables stay
+// in sync.
 const COMMIT_STAGES = new Set(['HardCommitted', 'SoftCommitted']);
 
-async function resolveCommits(tableCache, userTeam, recruitingBoards, recruitsByIndex, playersByIndex) {
-  const board = recruitingBoards.find((b) => b.index === userTeam.index);
-  if (!board?.RecruitsRef?.tableId) return [];
-  const arrRow = await resolveRef(tableCache, board.RecruitsRef);
-  if (!arrRow) return [];
+function deriveCommitsFromBoard(recruitingBoardDetail) {
+  return recruitingBoardDetail.targets
+    .filter((t) => COMMIT_STAGES.has(t.stage))
+    .map((t) => ({
+      recruitId: t.recruitId,
+      playerId: t.playerId,
+      name: t.name,
+      position: t.position,
+      stars: t.stars,
+      homeState: t.homeState,
+      homeTown: t.homeTown,
+      stage: t.stage,
+      currentNilOffer: t.currentNilOffer,
+      committedWeekNumber: t.committedWeekNumber,
+      unlockedIntelBits: t.unlockedIntelBits,
+      // Raw - MUST be gated by isFullyScouted() in build.js before ever
+      // reaching a written JSON file. Same discipline as board.js/prospects.js.
+      qualityModifier: t.qualityModifier,
+    }));
+}
 
-  const commits = [];
-  for (const ref of Object.values(arrRow)) {
-    if (!ref || typeof ref !== 'object' || !ref.tableId) continue;
-    const recruit = recruitsByIndex.get(ref.rowNumber);
-    if (!recruit || !COMMIT_STAGES.has(recruit.RecruitStage)) continue;
+// UserRecruitTarget (distinct from the generic per-team RecruitTarget table
+// every AI school also has one of) is already scoped to just the
+// human-controlled team's own board - confirmed against a real save (15
+// rows, matching a real active target list) rather than assumed, so no
+// extra RecruitingBoard-membership join is needed here.
+//
+// FOG OF WAR: the obvious approach - a narrower Player field list for
+// recruit lookups - does NOT work with this save-reading library. Empirically
+// confirmed: `table.readRecords(fields)` accumulates decoded fields on the
+// shared table object across every call in the same process, so a later,
+// narrower request still returns fields a wider EARLIER call (like the
+// roster-wide PLAYER_FIELDS read above, which includes OverallRating/
+// TraitDevelopment) already decoded. The safety boundary here is therefore
+// enforced on OUTPUT: hand-pick exactly the fields below from
+// `player`/`recruit`, never spread or pass either record through
+// unmodified. OverallRating and TraitDevelopment must never appear here,
+// full stop. QualityModifier (GEM/NORMAL/BUST) IS captured, raw, below -
+// but only because its real reveal condition (100% scouted) was confirmed
+// and it's gated into revealedQuality at the build layer before ever
+// reaching a written JSON file - see isFullyScouted() in src/lib/intel.js.
+async function resolveRecruitingBoard(franchise, tableCache, userTeam, recruitingBoards, recruitsByIndex, playersByIndex) {
+  const board = recruitingBoards.find((b) => b.index === userTeam.index);
+  const hours = board
+    ? {
+        processed: board.RecruitingHoursProcessed ?? null,
+        total: board.RecruitingHoursTotal ?? null,
+        assigned: board.RecruitingHoursAssigned ?? null,
+      }
+    : null;
+
+  const { records: userTargets } = await readAll(franchise, 'UserRecruitTarget', USER_RECRUIT_TARGET_FIELDS);
+  const targets = [];
+  for (const target of userTargets) {
+    const recruit = target.RecruitRef ? recruitsByIndex.get(target.RecruitRef.rowNumber) : null;
+    if (!recruit) continue;
     const player = recruit.PlayerRef ? playersByIndex.get(recruit.PlayerRef.rowNumber) : null;
     if (!player) continue;
-    commits.push({
+
+    const rivalSchools = await resolveRefArray(tableCache, recruit.TopSchoolsListRef, PROSPECT_TARGET_SCHOOL_FIELDS);
+
+    targets.push({
+      recruitId: recruit.index,
+      playerId: player.index,
+      name: `${player.FirstName} ${player.LastName}`,
+      position: player.Position,
+      stars: player.ProspectStarRating ?? null,
+      schoolYear: player.SchoolYear ?? null,
+      homeState: player.PLYR_HOME_STATE ?? null,
+      homeTown: player.PLYR_HOME_TOWN ?? null,
+      dealbreaker: player.RecruitingDealbreaker ?? null,
+      idealPitch: player.IdealRecruitingPitch ?? null,
+      stage: recruit.RecruitStage ?? null,
+      class: recruit.Class ?? null,
+      nationalRank: recruit.NationalRank ?? null,
+      positionRank: recruit.PositionRank ?? null,
+      stateRank: recruit.StateRank ?? null,
+      totalScholarshipOffers: recruit.TotalScholarshipOffers ?? null,
+      hoursSpentCurrent: target.ProspectHoursSpentCurrent ?? null,
+      influenceDelta: target.ProspectInfluenceDelta ?? null,
+      influenceTotal: target.ProspectInfluenceTotal ?? null,
+      influenceTotalLastWeek: target.ProspectInfluenceTotalLastWeek ?? null,
+      nilExpectation: target.NILExpectation ?? null,
+      originalNilExpectation: target.OriginalNILExpectation ?? null,
+      currentNilOffer: target.CurrentNILOffer ?? null,
+      scholarshipStatus: target.ScholarshipStatus ?? null,
+      currentScholarshipBonus: target.CurrentScholarshipBonus ?? null,
+      isFavorite: target.IsFavorite ?? false,
+      actions: {
+        contactFriendsAndFamily: target.ContactFriendsAndFamily ?? false,
+        contactHighSchoolCoaches: target.ContactHighSchoolCoaches ?? false,
+        searchSocialMedia: target.SearchSocialMedia ?? false,
+        visitRecruitsSchool: target.VisitRecruitsSchool ?? false,
+        sendTheHouse: target.SendTheHouse ?? false,
+      },
+      committedWeekNumber: target.CommittedWeekNumber ?? null,
+      swayPitch: target.SwayPitch ?? null,
+      unlockedIntelBits: target.UnlockedIntelBitfield ?? 0,
+      // Raw - MUST be gated by isFullyScouted(unlockedIntelBits) in board.js
+      // before ever reaching a written JSON file. See RECRUIT_FIELDS comment.
+      qualityModifier: recruit.QualityModifier ?? null,
+      rivalSchools: rivalSchools.map((s) => ({ teamId: s.TeamId ?? null, influence: s.TeamInfluence ?? null })),
+    });
+  }
+
+  return { hours, targets };
+}
+
+// Full national prospect pool (OnE Recruiting - "Prospects" tab), not just
+// the user's own board. Confirmed against a real save: 4101 total Recruit
+// rows (3760 HighSchool + ~340 JUCO, spread Top10 through HardCommitted) -
+// several orders of magnitude more than the user's own ~15-34 active
+// targets, so build.js/the web layer are responsible for sorting/paging
+// this, not this function. Same fog-of-war output discipline as
+// resolveRecruitingBoard() above: hand-picked safe fields only, no
+// OverallRating/TraitDevelopment/QualityModifier. Excludes the single
+// 'Invalid'-stage row observed in testing (an uninitialized sentinel, not a
+// real prospect).
+//
+// Also resolves each recruit's TopSchoolsListRef -> ProspectTargetSchool[]
+// (same rival-interest data the board's battle tracker already uses for the
+// user's own ~34 targets), one extra resolveRefArray call per recruit -
+// acceptable here since this whole function only runs once per snapshot
+// capture, not on every page load.
+//
+// Player.HomePipeline (already in PLAYER_FIELDS) is a real, populated
+// recruiting-region code - confirmed against a real save (e.g.
+// "SouthFlorida", "MetroAtlanta", "PacificNorthwest") - richer than the raw
+// home state, and the same "what this recruit's world looks like" category
+// of real, pre-scouting-visible info as homeState/homeTown. 'Invalid' is the
+// same uninitialized-sentinel convention as RecruitStage above.
+async function resolveAllProspects(tableCache, allRecruits, playersByIndex) {
+  const prospects = [];
+  for (const recruit of allRecruits) {
+    if (!recruit.RecruitStage || recruit.RecruitStage === 'Invalid') continue;
+    const player = recruit.PlayerRef ? playersByIndex.get(recruit.PlayerRef.rowNumber) : null;
+    if (!player) continue;
+    const rivalSchools = await resolveRefArray(tableCache, recruit.TopSchoolsListRef, PROSPECT_TARGET_SCHOOL_FIELDS);
+    prospects.push({
+      recruitId: recruit.index,
       playerId: player.index,
       name: `${player.FirstName} ${player.LastName}`,
       position: player.Position,
       stars: player.ProspectStarRating ?? null,
       homeState: player.PLYR_HOME_STATE ?? null,
       homeTown: player.PLYR_HOME_TOWN ?? null,
+      homePipeline: player.HomePipeline && player.HomePipeline !== 'Invalid' ? player.HomePipeline : null,
+      stage: recruit.RecruitStage,
+      class: recruit.Class ?? null,
+      nationalRank: recruit.NationalRank ?? null,
+      positionRank: recruit.PositionRank ?? null,
+      stateRank: recruit.StateRank ?? null,
+      totalScholarshipOffers: recruit.TotalScholarshipOffers ?? null,
+      rivalSchools: rivalSchools.map((s) => ({ teamId: s.TeamId ?? null, influence: s.TeamInfluence ?? null })),
+      // Real, populated, and safe pre-scouting info the game already shows
+      // for any prospect - "what they want," not a graded hidden attribute.
+      // Same fields/reasoning as resolveRecruitingBoard() above.
+      dealbreaker: player.RecruitingDealbreaker ?? null,
+      idealPitch: player.IdealRecruitingPitch ?? null,
+      // Raw - MUST be gated by isFullyScouted() in prospects.js before ever
+      // reaching a written JSON file. See RECRUIT_FIELDS comment above.
+      qualityModifier: recruit.QualityModifier ?? null,
     });
   }
-  return commits;
+  return prospects;
+}
+
+// OnE Recruiting Prospects - the user's own program's recruiting-pipeline
+// standing. Previously flagged as skipped ("neither has a field that
+// cleanly joins back to a team without guessing at an unverified
+// indirection" - see the PLAYER_FIELDS comment above): re-investigated for
+// this feature and Team.SchoolPipelineInfluenceListRef IS a real, confirmed
+// per-team join (not shared/global) - Missouri and Alabama resolve to
+// different lists via the same ref field. Each team's list is short
+// (Missouri: 11 rows in testing) and already sorted strongest-first by
+// InfluenceValue - the pipelines a program has NO real presence in simply
+// don't appear as a row at all, rather than appearing with a zero.
+async function resolveSchoolPipeline(tableCache, userTeam) {
+  if (!userTeam?.SchoolPipelineInfluenceListRef?.tableId) return [];
+  const rows = await resolveRefArray(tableCache, userTeam.SchoolPipelineInfluenceListRef, SCHOOL_PIPELINE_FIELDS);
+  return rows
+    .map((r) => ({ pipeline: r.Pipeline ?? null, influenceLevel: r.InfluenceLevel ?? null, influenceValue: r.InfluenceValue ?? 0 }))
+    .sort((a, b) => b.influenceValue - a.influenceValue);
 }
 
 // Team.Roster (an array the team record itself maintains) is the reliable
@@ -350,11 +592,30 @@ async function main() {
   const rosterGameLogs = await buildRosterGameLogs(franchise, tableCache, roster);
 
   console.log('  resolving recruiting class + next game (franchise team only)...');
-  const { records: recruitingBoards } = await readAll(franchise, 'RecruitingBoard', ['Recruits']);
-  const { records: allRecruits } = await readAll(franchise, 'Recruit', ['Player', 'RecruitStage']);
+  const { records: recruitingBoards } = await readAll(franchise, 'RecruitingBoard', [
+    'Recruits', 'RecruitingHoursProcessed', 'RecruitingHoursTotal', 'RecruitingHoursAssigned',
+  ]);
+  // RECRUIT_FIELDS is a superset of what resolveRecruitingBoard itself needs
+  // (Player/RecruitStage), so one wide read covers both call sites - same
+  // "read once, reuse the map" shape as playersByIndex/roster above.
+  const { records: allRecruits } = await readAll(franchise, 'Recruit', RECRUIT_FIELDS);
   const recruitsByIndex = new Map(allRecruits.map((r) => [r.index, r]));
-  const commits = userTeam ? await resolveCommits(tableCache, userTeam, recruitingBoards, recruitsByIndex, playersByIndex) : [];
   const nextGame = findNextGame(seasonGames, teamsById, userTeamId);
+
+  console.log('  resolving recruiting board (OnE Recruiting - hours/NIL/battle tracker)...');
+  const recruitingBoardDetail = userTeam
+    ? await resolveRecruitingBoard(franchise, tableCache, userTeam, recruitingBoards, recruitsByIndex, playersByIndex)
+    : { hours: null, targets: [] };
+  console.log(`    ${recruitingBoardDetail.targets.length} active recruiting targets`);
+  const commits = deriveCommitsFromBoard(recruitingBoardDetail);
+
+  console.log('  resolving full national prospect pool (OnE Recruiting - Prospects)...');
+  const allProspects = await resolveAllProspects(tableCache, allRecruits, playersByIndex);
+  console.log(`    ${allProspects.length} prospects nationally`);
+
+  console.log('  resolving school pipeline standing (OnE Recruiting - Prospects)...');
+  const schoolPipeline = await resolveSchoolPipeline(tableCache, userTeam);
+  console.log(`    ${schoolPipeline.length} pipelines with real standing`);
 
   console.log('  reading narrative-context tables (injuries, rivalries, neutral sites)...');
   const { records: injuryRows } = await readAll(franchise, 'Injury');
@@ -414,6 +675,9 @@ async function main() {
   await writeFile(path.join(outDir, 'Roster.json'), JSON.stringify(roster), 'utf8');
   await writeFile(path.join(outDir, 'RosterGameLogs.json'), JSON.stringify(rosterGameLogs), 'utf8');
   await writeFile(path.join(outDir, 'TeamReport.json'), JSON.stringify({ commits, nextGame }), 'utf8');
+  await writeFile(path.join(outDir, 'RecruitingBoardDetail.json'), JSON.stringify(recruitingBoardDetail), 'utf8');
+  await writeFile(path.join(outDir, 'AllProspects.json'), JSON.stringify(allProspects), 'utf8');
+  await writeFile(path.join(outDir, 'SchoolPipeline.json'), JSON.stringify(schoolPipeline), 'utf8');
   await writeFile(path.join(outDir, 'ScheduleNeutralStadium.json'), JSON.stringify(neutralStadiumRows), 'utf8');
   // Everything the deterministic web-app pipeline doesn't need but the LLM
   // narrative-generation pass does - kept in one file so build.js's

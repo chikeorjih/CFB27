@@ -12,19 +12,36 @@ export function SectionTabs({ snapshotId }: { snapshotId: string }) {
   const isGameday = pathname?.endsWith("/gameday") ?? false;
   const isPreview = pathname?.endsWith("/gameday-preview") ?? false;
   const isRivalsSports = pathname?.endsWith("/rivals-sports") ?? false;
+  // includes(), not endsWith() - unlike every other tab here, this section
+  // has its own sub-pages (board/budget/...), so the actual pathname is
+  // never a bare "/one-recruiting" match.
+  const isOneRecruiting = pathname?.includes("/one-recruiting") ?? false;
   const isPolls = pathname?.endsWith("/polls") ?? false;
 
   const tabs = [
-    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview && !isRivalsSports && !isPolls },
+    { label: "Recap", href: `/week/${snapshotId}`, active: !isGameday && !isPreview && !isRivalsSports && !isOneRecruiting && !isPolls },
     // Gameday Final and Gameday Preview tabs intentionally not listed here -
     // both pages/features still exist (web/app/week/[snapshotId]/gameday/
     // and .../gameday-preview/), just not linked from anywhere in the nav.
     // isGameday/isPreview above still drive the Recap tab's "not active"
     // check in case someone reaches either page directly.
     {
-      label: <OnLogo />,
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <OnLogo /> News
+        </span>
+      ),
       href: `/week/${snapshotId}/rivals-sports`,
       active: isRivalsSports,
+    },
+    {
+      label: (
+        <span className="inline-flex items-center gap-1.5">
+          <OnLogo /> Recruiting
+        </span>
+      ),
+      href: `/week/${snapshotId}/one-recruiting`,
+      active: isOneRecruiting,
     },
     { label: "Polls", href: `/week/${snapshotId}/polls`, active: isPolls },
   ];

@@ -88,7 +88,7 @@ export function DynastyManager() {
                     type="button"
                     onClick={() => handleRebuild(file.dynastyId)}
                     disabled={state.status === "running"}
-                    className="shrink-0 border border-border px-3 py-1.5 font-stat text-xs font-semibold text-foreground transition-colors hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="shrink-0 cursor-pointer border border-border px-3 py-1.5 font-stat text-xs font-semibold text-foreground transition-colors hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {state.status === "running" ? "Rebuilding..." : "Rerun weeks"}
                   </button>

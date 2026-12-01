@@ -15,6 +15,13 @@ import { buildTacticalPreview } from './build/tacticalPreview.js';
 import { buildPlayoffBracket } from './build/playoffBracket.js';
 import { buildResumeAudit } from './build/resumeAudit.js';
 import { buildMatchupTaleOfTheTape } from './build/matchupTaleOfTheTape.js';
+import { buildRecruitingBoard } from './build/recruiting/board.js';
+import { buildRecruitingBudget } from './build/recruiting/budget.js';
+import { buildRecruitingRosterPlan } from './build/recruiting/rosterPlan.js';
+import { buildRecruitingDepthChart } from './build/recruiting/depthChart.js';
+import { buildRecruitingProspects } from './build/recruiting/prospects.js';
+import { starRatingToNumber } from './lib/starRating.js';
+import { isFullyScouted } from './lib/intel.js';
 
 // Compiles the latest snapshot in the archive (data/snapshots/) into the
 // three JSON documents the webapp needs: top25.json, team-spotlight.json,
@@ -774,6 +781,29 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     loadJson(meta.dir, 'RosterGameLogs'),
     loadJson(meta.dir, 'TeamReport'),
   ]);
+  // RecruitingBoardDetail.json doesn't exist for snapshots captured before
+  // this feature existed (a live save only reflects its current state, so
+  // there's no way to backfill it for already-passed weeks) - missing file
+  // just means an empty board, not a build failure.
+  let RecruitingBoardDetail;
+  try {
+    RecruitingBoardDetail = await loadJson(meta.dir, 'RecruitingBoardDetail');
+  } catch {
+    RecruitingBoardDetail = { hours: null, targets: [] };
+  }
+  // Same "predates this feature" story as RecruitingBoardDetail above.
+  let AllProspects;
+  try {
+    AllProspects = await loadJson(meta.dir, 'AllProspects');
+  } catch {
+    AllProspects = [];
+  }
+  let SchoolPipeline;
+  try {
+    SchoolPipeline = await loadJson(meta.dir, 'SchoolPipeline');
+  } catch {
+    SchoolPipeline = [];
+  }
 
   const teamsById = new Map(Team.map((t) => [t.index, t]));
   const conferenceByTeamId = new Map();
@@ -907,23 +937,43 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     // same conversion as freshmanImpact.js's starCount(), duplicated here
     // rather than shared since it's a single 5-entry lookup. The frontend's
     // StarRow does Math.round(stars), which would throw on a raw string.
-    commits: TeamReport.commits.map((c) => ({
-      ...c,
-      stars: { ONE_STAR: 1, TWO_STAR: 2, THREE_STAR: 3, FOUR_STAR: 4, FIVE_STAR: 5 }[c.stars] ?? null,
-    })),
+    commits: TeamReport.commits.map((c) => {
+      // Destructured out of the spread on purpose - qualityModifier must
+      // never appear as a raw key in the output; revealedQuality below is
+      // the only gated, safe derivative of it. Same discipline as
+      // board.js/prospects.js.
+      const { qualityModifier, ...safeCommit } = c;
+      return {
+        ...safeCommit,
+        stars: starRatingToNumber(c.stars),
+        revealedQuality: isFullyScouted(c.unlockedIntelBits) ? qualityModifier ?? null : null,
+      };
+    }),
   };
-  // The Beat Report article's three prose paragraphs - see
-  // src/build/teamReportArticle.js. Subject to the same LLM-preservation
-  // guard as pundits/recap-show (writeJsonUnlessLlmGenerated), since the
-  // rest of team-report.json (recruiting/nextGame) is pure data, not prose.
+  // The Beat Report article's three prose paragraphs are the only part of
+  // team-report.json subject to LLM preservation - recruiting/nextGame are
+  // pure data and must be refreshed every build even once the article is
+  // LLM-generated (same "narrative preserved, data refreshed" split as
+  // gameday-preview.json's pickTally below). A plain writeJsonUnlessLlmGenerated
+  // call here previously froze the WHOLE file, including recruiting.commits,
+  // the moment the article went LLM - real bug, caught when a resolveCommits
+  // fix (see snapshot.js) never reached data/site/ because of it.
   const article = buildTeamReportArticle({ teamSpotlight, playerSpotlight, recruiting, nextGame: TeamReport.nextGame, top25, isByeWeek: seasonContext.isByeWeek });
-  await writeJsonUnlessLlmGenerated(weekOutDir, 'team-report', 'teamReportArticle', narrativeMeta, {
-    generatedAt,
-    snapshotId: meta.snapshotId,
-    recruiting,
-    nextGame: TeamReport.nextGame,
-    article,
-  });
+  if (narrativeMeta.teamReportArticle?.source === 'llm') {
+    const existingTeamReport = await loadJson(weekOutDir, 'team-report').catch(() => null);
+    if (existingTeamReport) {
+      await writeJson(path.join(weekOutDir, 'team-report.json'), { ...existingTeamReport, recruiting, nextGame: TeamReport.nextGame });
+      console.log('    team-report.json narrative preserved, recruiting/nextGame refreshed');
+    }
+  } else {
+    await writeJson(path.join(weekOutDir, 'team-report.json'), {
+      generatedAt,
+      snapshotId: meta.snapshotId,
+      recruiting,
+      nextGame: TeamReport.nextGame,
+      article,
+    });
+  }
 
   // The "OnE" page's two postgame articles (Report Card + Numbered
   // Rewatch), replacing the old Beat Report - see
@@ -935,6 +985,48 @@ async function buildForSnapshot(meta, weekOutDir, previousWeekOutDir, priorWeekO
     snapshotId: meta.snapshotId,
     ...postgameArticles,
   });
+
+  // OnE Recruiting - Board + Budget (see src/build/recruiting/). Not
+  // LLM-gated (dense tabular/financial data, not prose). Week-over-week diff
+  // and the hours ROI ranker's rival-momentum signal both read the *prior*
+  // week's already-written recruiting-board.json, same pattern as pundits'
+  // "last week I said" continuity above - no separate accumulator file.
+  let previousRecruitingBoard = null;
+  if (previousWeekOutDir) {
+    try {
+      previousRecruitingBoard = await loadJson(previousWeekOutDir, 'recruiting-board');
+    } catch {
+      // no prior recruiting-board.json (archive predates this feature, or a dynasty's first week) - fine, diff just starts fresh
+    }
+  }
+  const userTeamRaw = teamsById.get(meta.userTeamId) ?? {};
+  const recruitingBoard = buildRecruitingBoard({
+    recruitingBoardDetail: RecruitingBoardDetail,
+    userTeam: userTeamRaw,
+    teamsById,
+    previousBoard: previousRecruitingBoard,
+  });
+  await writeJson(path.join(weekOutDir, 'recruiting-board.json'), { generatedAt, snapshotId: meta.snapshotId, ...recruitingBoard });
+
+  const recruitingProspects = buildRecruitingProspects({
+    allProspects: AllProspects,
+    board: recruitingBoard,
+    teamsById,
+    userTeam: userTeamRaw,
+    schoolPipeline: SchoolPipeline,
+  });
+  await writeJson(path.join(weekOutDir, 'recruiting-prospects.json'), { generatedAt, snapshotId: meta.snapshotId, ...recruitingProspects });
+
+  const recruitingBudget = buildRecruitingBudget({ board: recruitingBoard, previousBoard: previousRecruitingBoard, userTeam: userTeamRaw });
+  await writeJson(path.join(weekOutDir, 'recruiting-budget.json'), { generatedAt, snapshotId: meta.snapshotId, ...recruitingBudget });
+
+  // OnE Recruiting - Roster Plan (Phase 2). Reuses Roster.json, already
+  // captured for every week - no new raw capture needed.
+  const recruitingRosterPlan = buildRecruitingRosterPlan({ roster: Roster });
+  await writeJson(path.join(weekOutDir, 'recruiting-roster-plan.json'), { generatedAt, snapshotId: meta.snapshotId, ...recruitingRosterPlan });
+
+  const recruitingDepthChart = buildRecruitingDepthChart({ roster: Roster });
+  await writeJson(path.join(weekOutDir, 'recruiting-depth-chart.json'), { generatedAt, snapshotId: meta.snapshotId, ...recruitingDepthChart });
 
   // League-wide weekly results, keyed off the right "current week": normally
   // that's the user's own just-played game's week (teamSpotlight.week), but

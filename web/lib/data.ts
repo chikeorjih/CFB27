@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { GamedayPreviewData, HeroImageMeta, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PollsData, PostgameArticlesData, PunditsData, RecapShowData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
+import type { GamedayPreviewData, HeroImageMeta, Manifest, NationalStoriesData, PlayerSpotlightData, PlayoffBracketData, PollsData, PostgameArticlesData, PunditsData, RecapShowData, RecruitingBoardData, RecruitingBudgetData, RecruitingRosterPlanData, RecruitingDepthChartData, RecruitingProspectsData, SeasonContext, TeamReportData, Top25Data, TeamSpotlightData } from './types';
 
 // The parser (../src/snapshot.js + ../src/build.js) writes here. This app
 // only reads it - re-run `npm run snapshot` + `npm run build` in the repo
@@ -34,6 +34,11 @@ export const getGamedayPreview = (snapshotId: string) => loadJson<GamedayPreview
 export const getNationalStories = (snapshotId: string) => loadJson<NationalStoriesData>('weeks', snapshotId, 'national-stories');
 export const getSeasonContext = (snapshotId: string) => loadJson<SeasonContext>('weeks', snapshotId, 'season-context');
 export const getPlayoffBracket = (snapshotId: string) => loadJson<PlayoffBracketData>('weeks', snapshotId, 'playoff-bracket');
+export const getRecruitingBoard = (snapshotId: string) => loadJson<RecruitingBoardData>('weeks', snapshotId, 'recruiting-board');
+export const getRecruitingBudget = (snapshotId: string) => loadJson<RecruitingBudgetData>('weeks', snapshotId, 'recruiting-budget');
+export const getRecruitingRosterPlan = (snapshotId: string) => loadJson<RecruitingRosterPlanData>('weeks', snapshotId, 'recruiting-roster-plan');
+export const getRecruitingDepthChart = (snapshotId: string) => loadJson<RecruitingDepthChartData>('weeks', snapshotId, 'recruiting-depth-chart');
+export const getRecruitingProspects = (snapshotId: string) => loadJson<RecruitingProspectsData>('weeks', snapshotId, 'recruiting-prospects');
 
 // Unlike every getter above, a missing hero-image.json is the expected
 // default state (no image provider configured, a bye week with nothing to

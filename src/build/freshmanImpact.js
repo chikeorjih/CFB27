@@ -5,14 +5,9 @@
 // what's captured, so this is honestly framed as a look at one program's own
 // incoming class rather than a national ranking.
 
-const HIGH_DEV_TRAITS = new Set(['College_Impact', 'College_Star']);
+import { starRatingToNumber as starCount } from '../lib/starRating.js';
 
-// ProspectStarRating comes off the roster as a string enum
-// (ONE_STAR/TWO_STAR/THREE_STAR/FOUR_STAR, presumably FIVE_STAR too, though
-// none has been observed in this save yet), not a number - mapped here to
-// both the numeric threshold check below and the display line.
-const STAR_RATING_VALUES = { ONE_STAR: 1, TWO_STAR: 2, THREE_STAR: 3, FOUR_STAR: 4, FIVE_STAR: 5 };
-const starCount = (rating) => STAR_RATING_VALUES[rating] ?? null;
+const HIGH_DEV_TRAITS = new Set(['College_Impact', 'College_Star']);
 
 export function buildFreshmanImpact({ teamName, roster }) {
   const freshmen = (roster ?? []).filter((p) => p.SchoolYear === 'Freshman');

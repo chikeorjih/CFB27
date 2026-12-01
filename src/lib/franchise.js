@@ -108,3 +108,19 @@ export async function resolveRef(tableCache, ref, fields) {
   if (!table) return null;
   return table.records.get(ref.rowNumber) ?? null;
 }
+
+// Several tables (RecruitingBoard.RecruitsRef, Recruit.TopSchoolsListRef,
+// UserRecruitTarget.RecruitingFeedbackRef, ...) point at a small wrapper row
+// whose own fields are themselves an indexed array of references
+// (Field0/Field1/...), rather than a real reference to one record. This
+// resolves that whole wrapper -> array-of-records step in one call, instead
+// of the inline `Object.values(arrRow).filter(...)` this pattern is already
+// duplicated as (see resolveConferenceMembership/resolveCommits/resolveRoster).
+export async function resolveRefArray(tableCache, arrRef, fields) {
+  if (!arrRef || !arrRef.tableId) return [];
+  const arrRow = await resolveRef(tableCache, arrRef);
+  if (!arrRow) return [];
+  const refs = Object.values(arrRow).filter((v) => v && typeof v === 'object' && v.tableId);
+  const resolved = await Promise.all(refs.map((ref) => resolveRef(tableCache, ref, fields)));
+  return resolved.filter(Boolean);
+}

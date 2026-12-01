@@ -51,6 +51,26 @@ body {
   text-wrap: balance;
 }
 
+/* Depth Chart's Offense/Defense containers - the app's normal near-black
+   background with alternating mowed-turf bands (two faint shades of green)
+   and a slightly brighter 1px hairline at each band edge for the yard
+   lines. The base itself is neutral - every bit of green here comes from
+   these low-opacity rgba stops, kept well under 10% throughout so the
+   whole thing reads as texture, not a color block, behind the position
+   cards. */
+.field-texture {
+  background-color: var(--background);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(63, 181, 111, 0.08) 0px,
+    rgba(63, 181, 111, 0.08) 1px,
+    rgba(63, 181, 111, 0.05) 1px,
+    rgba(63, 181, 111, 0.05) 40px,
+    rgba(63, 181, 111, 0.02) 40px,
+    rgba(63, 181, 111, 0.02) 80px
+  );
+}
+
 /* Score ticker: content is rendered twice back-to-back and this shifts by
    exactly one copy's width (-50%), so the loop point is invisible - no jump,
    no reset. Duration is set per-instance via inline style. */

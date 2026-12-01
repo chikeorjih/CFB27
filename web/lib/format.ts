@@ -43,6 +43,20 @@ export function formatRecord(record: { wins: number; losses: number; ties: numbe
   return record.ties > 0 ? `${record.wins}-${record.losses}-${record.ties}` : `${record.wins}-${record.losses}`;
 }
 
+// OnE Recruiting's Program Points ("Dynasty Points") economy - NIL offers,
+// scholarship bonuses, and the recruiting/facilities/staff/NIL budget
+// categories are all denominated in this same points currency (confirmed
+// against a real save - Team.NILProgramPointsSpent is literally named
+// "Program Points Spent"). Shown everywhere as "Npts" - previously also
+// appended a "($Xk)" real-dollar equivalent, dropped per request.
+// Does NOT apply to recruiting influence/interest scores (a separate,
+// unrelated 0-1000ish scale with no dollar meaning) - never call this on
+// influenceTotal/influenceDelta/interestGap/roiPerHour.
+export function formatProgramPoints(points: number | null): string {
+  if (points == null) return '—';
+  return `${points}pts`;
+}
+
 // A player's raw stat bag is generic across positions/statTypes - this picks
 // the handful of numbers that actually read as a "headline" line for that
 // stat type, rather than dumping all ~25 counting stats.

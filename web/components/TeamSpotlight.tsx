@@ -88,24 +88,6 @@ function StatRow({ label, us, opp }: { label: string; us: string; opp: string })
   );
 }
 
-function TakeawayColumn({ title, items, accent }: { title: string; items: string[]; accent: string }) {
-  if (items.length === 0) return null;
-  return (
-    <TiltCard intensity={8} className="flex-1">
-      <div className="h-full border border-border bg-surface p-4" style={{ borderLeft: `3px solid ${accent}` }}>
-        <div className="eyebrow mb-2 text-[11px]" style={{ color: accent }}>
-          {title}
-        </div>
-        <ul className="space-y-1.5 text-sm leading-snug text-foreground/90">
-          {items.map((item, i) => (
-            <li key={i}>{item}</li>
-          ))}
-        </ul>
-      </div>
-    </TiltCard>
-  );
-}
-
 export function TeamSpotlight({ data }: { data: TeamSpotlightData }) {
   const { team, game, week } = data;
 
@@ -199,12 +181,6 @@ export function TeamSpotlight({ data }: { data: TeamSpotlightData }) {
           opp={String(homeEfficiency.giveaways ?? 0)}
         />
         <StatRow label="Penalties" us={`${awayEfficiency.penalties ?? 0}-${awayEfficiency.penaltyYards ?? 0}`} opp={`${homeEfficiency.penalties ?? 0}-${homeEfficiency.penaltyYards ?? 0}`} />
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <TakeawayColumn title="The Good" items={game.threePointTakeaway.good} accent="var(--color-good)" />
-          <TakeawayColumn title="The Bad" items={game.threePointTakeaway.bad} accent="var(--color-bad)" />
-          <TakeawayColumn title="The Big Picture" items={game.threePointTakeaway.bigPicture} accent="var(--color-info)" />
-        </div>
       </div>
     </>
   );

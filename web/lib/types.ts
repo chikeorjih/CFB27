@@ -194,12 +194,18 @@ export interface PlayerSpotlightData {
 }
 
 export interface RecruitCommit {
+  recruitId: number;
   playerId: number;
   name: string;
   position: string;
   stars: number | null;
   homeState: string | null;
   homeTown: string | null;
+  stage: RecruitStage;
+  currentNilOffer: number | null;
+  committedWeekNumber: number | null;
+  unlockedIntelBits: number | null;
+  revealedQuality: RevealedQuality;
 }
 
 export interface NextGame {
@@ -251,6 +257,305 @@ export interface PostgameArticlesData {
   reportCard: ReportCardArticle | null;
   rewatch: RewatchArticle | null;
   note?: string;
+}
+
+// OnE Recruiting - Board + Budget. See src/build/recruiting/board.js and
+// budget.js for how these are computed, and src/snapshot.js's
+// resolveRecruitingBoard for the fog-of-war boundary on the raw capture
+// side (no exact hidden rating/dev-trait/QualityModifier field is ever
+// read for a recruit-linked record, on the way in or the way out).
+export type RecruitStage = 'Top10' | 'Top5' | 'Top3' | 'Battle' | 'SoftCommitted' | 'HardCommitted';
+
+export interface RecruitingHours {
+  processed: number | null;
+  total: number | null;
+  assigned: number | null;
+}
+
+export interface RivalSchoolInterest {
+  teamId: number;
+  teamName: string | null;
+  influence: number;
+}
+
+export interface DealbreakerCheck {
+  dealbreaker: string | null;
+  gradeAvailable: boolean;
+  grade?: string | null;
+  winPct?: number | null;
+  ranked?: boolean;
+  satisfied: boolean | null;
+}
+
+export interface BattleTracker {
+  rivals: RivalSchoolInterest[];
+  userInfluence: number;
+  totalInfluence: number;
+  topRival: RivalSchoolInterest | null;
+  winProbability: number | null;
+  urgency: 'high' | 'medium' | 'low';
+}
+
+export interface RecruitWeekDiff {
+  isNew: boolean;
+  stageChanged: boolean;
+  previousStage: RecruitStage | null;
+  influenceChange: number | null;
+  nilOfferChange: number | null;
+}
+
+// Only ever populated when the recruit is 100% scouted (all 14 intel bits
+// unlocked) - see isFullyScouted() in src/lib/intel.js. null means "not
+// revealed to you in-game yet," not "unknown to the app."
+export type RevealedQuality = "GEM" | "NORMAL" | "BUST" | null;
+
+export interface RecruitingTarget {
+  recruitId: number;
+  playerId: number;
+  name: string;
+  position: string;
+  stars: number | null;
+  schoolYear: string | null;
+  homeState: string | null;
+  homeTown: string | null;
+  dealbreaker: string | null;
+  idealPitch: string | null;
+  stage: RecruitStage;
+  class: string | null;
+  nationalRank: number | null;
+  positionRank: number | null;
+  stateRank: number | null;
+  totalScholarshipOffers: number | null;
+  hoursSpentCurrent: number | null;
+  influenceDelta: number | null;
+  influenceTotal: number | null;
+  influenceTotalLastWeek: number | null;
+  nilExpectation: number | null;
+  originalNilExpectation: number | null;
+  currentNilOffer: number | null;
+  scholarshipStatus: string | null;
+  currentScholarshipBonus: number | null;
+  isFavorite: boolean;
+  actions: {
+    contactFriendsAndFamily: boolean;
+    contactHighSchoolCoaches: boolean;
+    searchSocialMedia: boolean;
+    visitRecruitsSchool: boolean;
+    sendTheHouse: boolean;
+  };
+  committedWeekNumber: number | null;
+  swayPitch: string | null;
+  unlockedIntelBits: number;
+  rivalSchools: { teamId: number; influence: number | null }[];
+  dealbreakerCheck: DealbreakerCheck;
+  battleTracker: BattleTracker;
+  diff: RecruitWeekDiff;
+  revealedQuality: RevealedQuality;
+}
+
+export interface DroppedRecruit {
+  recruitId: number;
+  name: string | null;
+  lastKnownStage: RecruitStage | null;
+}
+
+export interface RecruitingBoardData {
+  generatedAt: string;
+  snapshotId: string;
+  hours: RecruitingHours | null;
+  targets: RecruitingTarget[];
+  droppedThisWeek: DroppedRecruit[];
+  summary: {
+    totalTargets: number;
+    byStage: Record<RecruitStage, number>;
+    urgentCount: number;
+    dealbreakerAtRiskCount: number;
+  };
+}
+
+export interface HoursRoiEntry {
+  recruitId: number;
+  name: string;
+  stage: RecruitStage;
+  hoursSpentCurrent: number;
+  influenceDelta: number | null;
+  roiPerHour: number | null;
+  interestGap: number;
+  rivalMomentum: number | null;
+  flag: 'lost-cause' | 'strong' | 'normal';
+}
+
+export interface OverpayEntry {
+  recruitId: number;
+  name: string;
+  originalExpectation: number;
+  currentOffer: number;
+  overpayAmount: number;
+  overpayRatio: number;
+  projectedYears: { year: number; projectedCost: number }[];
+}
+
+export interface RecruitingBudgetData {
+  generatedAt: string;
+  snapshotId: string;
+  programPoints: {
+    budget: number | null;
+    remaining: number | null;
+    rollover: number | null;
+    spentByCategory: {
+      recruiting: number | null;
+      facilities: number | null;
+      staff: number | null;
+      nil: number | null;
+    };
+  };
+  hoursRoi: HoursRoiEntry[];
+  nilCashFlow: {
+    totalInFlight: number;
+    totalCommitted: number;
+    remainingProgramPoints: number | null;
+    programPointBudget: number | null;
+  };
+  overpay: OverpayEntry[];
+  lostCauseCount: number;
+}
+
+// OnE Recruiting - Roster Plan (Phase 2). See
+// src/build/recruiting/rosterPlan.js for the "no future recruiting classes
+// modeled in" caveat on depthChartGaps' projections, and why attrition is
+// graduation-only (AbsoluteGoProChance/AbsoluteTransferChance are
+// unpopulated sentinel values in real testing, not usable data).
+export type SchoolYear = 'Freshman' | 'Sophomore' | 'Junior' | 'Senior';
+
+export interface PositionBalance {
+  position: string;
+  count: number;
+  byYear: Partial<Record<SchoolYear, number>>;
+}
+
+export interface DepthProjection {
+  yearsOut: number;
+  depth: number;
+}
+
+export interface DepthChartGap {
+  position: string;
+  currentDepth: number;
+  currentStarter: { name: string; overallRating: number | null; schoolYear: SchoolYear } | null;
+  projections: DepthProjection[];
+  gapWarning: boolean;
+}
+
+export interface GraduatingSenior {
+  name: string;
+  position: string;
+  overallRating: number | null;
+}
+
+export interface RecruitingRosterPlanData {
+  generatedAt: string;
+  snapshotId: string;
+  scholarshipLimit: number;
+  activeScholarships: number;
+  scholarshipsRemaining: number;
+  byYear: Partial<Record<SchoolYear, number>>;
+  byPosition: PositionBalance[];
+  depthChartGaps: DepthChartGap[];
+  graduatingSeniors: GraduatingSenior[];
+}
+
+// OnE Recruiting - Depth Chart tab. See src/build/recruiting/depthChart.js
+// for why this ranks base positions by OverallRating as a starter proxy
+// rather than reproducing the game's own scheme-specific depth chart.
+export interface DepthChartPlayer {
+  name: string;
+  jerseyNumber: number | null;
+  schoolYear: SchoolYear | null;
+  overallRating: number | null;
+}
+
+export interface DepthChartPosition {
+  position: string;
+  players: DepthChartPlayer[];
+}
+
+export interface DepthChartGroup {
+  label: string;
+  positions: DepthChartPosition[];
+}
+
+export interface RecruitingDepthChartData {
+  generatedAt: string;
+  snapshotId: string;
+  groups: DepthChartGroup[];
+}
+
+// OnE Recruiting - Prospects tab. The full national prospect pool (not just
+// the user's own board) - see src/build/recruiting/prospects.js.
+// Sorted highest-interest-first server-side, so a row's index IS its rank.
+export interface ProspectRivalSchool {
+  teamId: number;
+  teamName: string | null;
+  influence: number;
+  isUserTeam: boolean;
+}
+
+export interface ProspectRecord {
+  recruitId: number;
+  playerId: number;
+  name: string;
+  position: string;
+  stars: number | null;
+  homeState: string | null;
+  homeTown: string | null;
+  homePipeline: string | null;
+  stage: RecruitStage;
+  class: string | null;
+  nationalRank: number | null;
+  positionRank: number | null;
+  stateRank: number | null;
+  totalScholarshipOffers: number | null;
+  isOnBoard: boolean;
+  rivalSchools: ProspectRivalSchool[];
+  // Where the user's own school ranks among every school shown recruiting
+  // this prospect (1 = most interested), null if the user's program isn't
+  // recruiting them at all.
+  userInterestRank: number | null;
+  totalSchoolsInterested: number;
+  // 1-based position of this recruit's home pipeline in the user's own
+  // program's real pipeline standing (see src/build/recruiting/prospects.js)
+  // - null if the user's program has no real presence in that pipeline at
+  // all (not merely a weak one).
+  pipelineRank: number | null;
+  // Only populated for prospects on the user's active board - NILExpectation
+  // doesn't exist in the save for a recruit the user hasn't started
+  // recruiting yet (see prospects.js), so this is null for most prospects.
+  nilExpectation: number | null;
+  // "What the recruit wants" - real, populated, safe pre-scouting info (see
+  // resolveAllProspects in snapshot.js), not a graded hidden attribute.
+  dealbreaker: string | null;
+  idealPitch: string | null;
+  dealbreakerCheck: DealbreakerCheck;
+  // The coarse "N of 14 scouted" meter - board-scoped like nilExpectation
+  // above (UnlockedIntelBitfield lives on UserRecruitTarget), so null for a
+  // prospect not on the user's board. Never decoded bit-by-bit anywhere in
+  // this app - see IntelMeter.tsx.
+  unlockedIntelBits: number | null;
+  revealedQuality: RevealedQuality;
+}
+
+export interface RecruitingProspectsData {
+  generatedAt: string;
+  snapshotId: string;
+  prospects: ProspectRecord[];
+  pipelineTotal: number;
+}
+
+// isFocused is layered in live by the web app (page.tsx) from a
+// user-generated sidecar file (web/lib/focusProspects.ts), not part of the
+// build.js output itself - see the comment there for why.
+export interface Prospect extends ProspectRecord {
+  isFocused: boolean;
 }
 
 export interface PunditMemory {
